@@ -61,19 +61,22 @@ class TiltShadowPublishGate(
 ) {
     private var lastPublished = TiltShadowDelta()
     private var lastPublishAtMs = Long.MIN_VALUE / 4
+    private var hasPublished = false
 
     fun reset(nowMs: Long = 0L) {
         lastPublished = TiltShadowDelta()
         lastPublishAtMs = nowMs
+        hasPublished = true
     }
 
     fun accept(next: TiltShadowDelta, nowMs: Long, force: Boolean = false): TiltShadowDelta? {
-        if (!force) {
+        if (!force && hasPublished) {
             if (nowMs - lastPublishAtMs < minIntervalMs) return null
             if (TiltShadow.withinDeadzone(lastPublished, next, deadzoneDp)) return null
         }
         lastPublished = next
         lastPublishAtMs = nowMs
+        hasPublished = true
         return next
     }
 
