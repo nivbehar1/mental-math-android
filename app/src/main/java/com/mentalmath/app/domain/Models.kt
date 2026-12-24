@@ -61,6 +61,8 @@ data class Problem(
     val tolerancePercent: Double?,
     val allowDecimal: Boolean,
     val inputHint: String?,
+    val skillTag: String = "general",
+    val inverseAnswer: Double? = null,
 )
 
 data class GradeResult(
@@ -72,6 +74,7 @@ data class GradeResult(
 data class CategoryProgress(
     val unlockedTier: Int = 1,
     val highScore: Int = 0,
+    val frontierBestStreak: Int = 0,
 )
 
 data class AppProgress(

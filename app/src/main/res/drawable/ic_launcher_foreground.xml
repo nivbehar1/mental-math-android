@@ -4,20 +4,22 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Adaptive safe zone is the centered 66dp circle (approx 21–87). -->
     <path
         android:fillColor="#1D4ED8"
-        android:pathData="M30,30h4v4h-4zM42,30h4v4h-4zM54,30h4v4h-4zM66,30h4v4h-4zM78,30h4v4h-4z
-        M30,42h4v4h-4zM42,42h4v4h-4zM54,42h4v4h-4zM66,42h4v4h-4zM78,42h4v4h-4z
-        M30,54h4v4h-4zM42,54h4v4h-4zM54,54h4v4h-4zM66,54h4v4h-4zM78,54h4v4h-4z
-        M30,66h4v4h-4zM42,66h4v4h-4zM54,66h4v4h-4zM66,66h4v4h-4zM78,66h4v4h-4z
-        M30,78h4v4h-4zM42,78h4v4h-4zM54,78h4v4h-4zM66,78h4v4h-4zM78,78h4v4h-4z" />
+        android:pathData="M28,28h3.2v3.2h-3.2zM40.4,28h3.2v3.2h-3.2zM52.8,28h3.2v3.2h-3.2zM65.2,28h3.2v3.2h-3.2zM77.6,28h3.2v3.2h-3.2z
+        M28,40.4h3.2v3.2h-3.2zM40.4,40.4h3.2v3.2h-3.2zM52.8,40.4h3.2v3.2h-3.2zM65.2,40.4h3.2v3.2h-3.2zM77.6,40.4h3.2v3.2h-3.2z
+        M28,52.8h3.2v3.2h-3.2zM40.4,52.8h3.2v3.2h-3.2zM52.8,52.8h3.2v3.2h-3.2zM65.2,52.8h3.2v3.2h-3.2zM77.6,52.8h3.2v3.2h-3.2z
+        M28,65.2h3.2v3.2h-3.2zM40.4,65.2h3.2v3.2h-3.2zM52.8,65.2h3.2v3.2h-3.2zM65.2,65.2h3.2v3.2h-3.2zM77.6,65.2h3.2v3.2h-3.2z
+        M28,77.6h3.2v3.2h-3.2zM40.4,77.6h3.2v3.2h-3.2zM52.8,77.6h3.2v3.2h-3.2zM65.2,77.6h3.2v3.2h-3.2zM77.6,77.6h3.2v3.2h-3.2z" />
     <path
         android:fillColor="#1D4ED8"
-        android:pathData="M40,46h34v28h-34z" />
+        android:pathData="M40,42h32v28h-32z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M36,40h34v28h-34z" />
+        android:pathData="M36,38h32v28h-32z" />
+    <!-- Plus centered at (52, 52): equal 16-long, 3.2-thick arms, exact 90° symmetry. -->
     <path
         android:fillColor="#1D4ED8"
-        android:pathData="M46,50h14v3h-14zM51.5,46.5h3v14h-3z" />
+        android:pathData="M44,50.4h16v3.2h-16zM50.4,44h3.2v16h-3.2z" />
 </vector>

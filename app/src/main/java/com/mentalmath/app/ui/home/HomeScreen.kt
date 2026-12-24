@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mentalmath.app.domain.Catalog
 import com.mentalmath.app.domain.CategoryId
+import com.mentalmath.app.domain.Weakness
 import com.mentalmath.app.ui.UiState
 import com.mentalmath.app.ui.components.PaperCard
 import com.mentalmath.app.ui.theme.Cobalt
@@ -34,6 +35,8 @@ fun HomeScreen(
     onOpen: (CategoryId) -> Unit,
     onToggleSound: () -> Unit,
     onToggleHaptics: () -> Unit,
+    onToggleCoach: () -> Unit,
+    onPracticeWeakness: (CategoryId) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -59,6 +62,17 @@ fun HomeScreen(
                 label = if (state.progress.hapticsEnabled) "Haptics" else "Still",
                 active = state.progress.hapticsEnabled,
                 onClick = onToggleHaptics,
+            )
+        }
+        val top = state.weaknesses.firstOrNull()
+        if (top != null) {
+            Spacer(Modifier.height(10.dp))
+            WeaknessCoachCard(
+                top = top,
+                all = state.weaknesses,
+                expanded = state.coachExpanded,
+                onToggle = onToggleCoach,
+                onPractice = onPracticeWeakness,
             )
         }
         Spacer(Modifier.height(14.dp))
@@ -96,6 +110,40 @@ fun HomeScreen(
 }
 
 @Composable
+private fun WeaknessCoachCard(
+    top: Weakness,
+    all: List<Weakness>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onPractice: (CategoryId) -> Unit,
+) {
+    PaperCard(modifier = Modifier.fillMaxWidth(), onClick = onToggle) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("WEAKNESS COACH", style = Type.label.copy(color = Cobalt, fontWeight = FontWeight.SemiBold))
+            Text(top.title, style = Type.title.copy(fontSize = 16.sp))
+            Text(top.tip, style = Type.body.copy(fontSize = 14.sp, color = InkMuted))
+            Text(
+                if (expanded) "Hide insights" else "Tap for full insights",
+                style = Type.label.copy(color = Cobalt),
+            )
+            if (expanded) {
+                all.drop(1).forEach { weakness ->
+                    Text(weakness.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold))
+                    Text(weakness.tip, style = Type.body.copy(fontSize = 13.sp, color = InkMuted))
+                }
+                PaperCard(onClick = { onPractice(top.categoryId) }, shadow = 4.dp) {
+                    Text(
+                        "Practice ${Catalog.spec(top.categoryId).shortTitle}",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        style = Type.label.copy(color = Cobalt, fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CategoryTile(
     symbol: String,
     title: String,
@@ -119,17 +167,7 @@ private fun CategoryTile(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(5) { index ->
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .then(
-                                if (index < unlocked) {
-                                    Modifier.padding(0.dp)
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                    ) {
+                    Box(modifier = Modifier.size(8.dp)) {
                         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                             drawRect(if (index < unlocked) Cobalt else Ink.copy(alpha = 0.16f))
                         }

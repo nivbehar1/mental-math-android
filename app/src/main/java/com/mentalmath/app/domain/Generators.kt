@@ -63,6 +63,7 @@ object Generators {
             "${Format.groupedInt(a)} + ${Format.groupedInt(b)}",
             sum.toLong(),
             hint,
+            if (endsHigh(b) || endsHigh(a)) "add_round_up" else "add_left_to_right",
         )
     }
 
@@ -81,7 +82,13 @@ object Generators {
         } else {
             "Left to right: $a − ${(b / 10) * 10} = ${a - (b / 10) * 10}, then − ${b % 10} = $diff"
         }
-        return exactInt(CategoryId.ADD_SUB, "$a − $b", diff.toLong(), hint)
+        return exactInt(
+            CategoryId.ADD_SUB,
+            "$a − $b",
+            diff.toLong(),
+            hint,
+            if (needsBorrow(a, b) || endsHigh(b)) "sub_complement" else "sub_left_to_right",
+        )
     }
 
     private fun add3(rng: Rng): Problem {
@@ -106,6 +113,7 @@ object Generators {
             "${Format.groupedInt(a)} + ${Format.groupedInt(b)}",
             sum.toLong(),
             hint,
+            if (endsHigh(b) || b % 100 >= 90) "add_carry_hundreds" else "add_left_to_right",
         )
     }
 
@@ -129,6 +137,7 @@ object Generators {
             "${Format.groupedInt(a)} − ${Format.groupedInt(b)}",
             diff.toLong(),
             hint,
+            if (needsBorrow(a, b) || endsHigh(b)) "sub_complement" else "sub_left_to_right",
         )
     }
 
@@ -151,6 +160,7 @@ object Generators {
             "${Format.groupedInt(a)} + ${Format.groupedInt(b)}",
             sum.toLong(),
             hint,
+            if (endsHigh(b) || b % 100 >= 90) "add_carry_hundreds" else "add_left_to_right",
         )
     }
 
@@ -173,6 +183,7 @@ object Generators {
             "${Format.groupedInt(a)} − ${Format.groupedInt(b)}",
             diff.toLong(),
             hint,
+            if (needsBorrow(a, b) || endsHigh(b) || b % 100 >= 70) "sub_complement" else "sub_left_to_right",
         )
     }
 
@@ -201,7 +212,13 @@ object Generators {
             val tens = (a / 10) * 10
             "Split: $tens × $b + ${a % 10} × $b = $product"
         }
-        return exactInt(CategoryId.MULTIPLY_SQUARE, "$a × $b", product.toLong(), hint)
+        return exactInt(
+            CategoryId.MULTIPLY_SQUARE,
+            "$a × $b",
+            product.toLong(),
+            hint,
+            if (endsHigh(a)) "mul_2x1_round_up" else "mul_2x1_split",
+        )
     }
 
     private fun mul3x1(rng: Rng): Problem {
@@ -223,6 +240,7 @@ object Generators {
             "${Format.groupedInt(a)} × $b",
             product.toLong(),
             hint,
+            "mul_3x1",
         )
     }
 
@@ -237,7 +255,7 @@ object Generators {
         } else {
             "Shift by $d: $nearest × $other + ${d * d} = ${Format.groupedInt(square)}"
         }
-        return exactInt(CategoryId.MULTIPLY_SQUARE, "$n²", square.toLong(), hint)
+        return exactInt(CategoryId.MULTIPLY_SQUARE, "$n²", square.toLong(), hint, "square_2digit")
     }
 
     private fun intermediate(tier: Int, rng: Rng): Problem {
@@ -270,7 +288,7 @@ object Generators {
         val product = left * right
         val (f, g) = factorPair(factorableN)
         val hint = "Factor $factorableN = $f × $g: $other × $f × $g = ${Format.groupedInt(product)}"
-        return exactInt(CategoryId.INTERMEDIATE_MUL, "$left × $right", product.toLong(), hint)
+        return exactInt(CategoryId.INTERMEDIATE_MUL, "$left × $right", product.toLong(), hint, "mul_factor")
     }
 
     private fun friendly2x2(rng: Rng): Problem {
@@ -291,7 +309,13 @@ object Generators {
             }
             else -> "Use the cleaner split on $friendly × $other = ${Format.groupedInt(product)}"
         }
-        return exactInt(CategoryId.INTERMEDIATE_MUL, "$a × $b", product.toLong(), hint)
+        return exactInt(
+            CategoryId.INTERMEDIATE_MUL,
+            "$a × $b",
+            product.toLong(),
+            hint,
+            if (friendly % 10 >= 8 || friendly >= 96) "mul_sub_split" else "mul_add_split",
+        )
     }
 
     private fun any2x2(rng: Rng): Problem {
@@ -318,7 +342,7 @@ object Generators {
                 "Split $split = $tens + ${split % 10}: $tens × $other + ${(split % 10) * other} = ${Format.groupedInt(product)}"
             }
         }
-        return exactInt(CategoryId.INTERMEDIATE_MUL, "$a × $b", product.toLong(), hint)
+        return exactInt(CategoryId.INTERMEDIATE_MUL, "$a × $b", product.toLong(), hint, "mul_2x2_general")
     }
 
     private fun division(tier: Int, rng: Rng): Problem {
@@ -349,6 +373,7 @@ object Generators {
             "${Format.groupedInt(dividend)} ÷ $divisor",
             q.toLong(),
             hint,
+            "div_1digit",
         )
     }
 
@@ -378,6 +403,7 @@ object Generators {
             tolerancePercent = null,
             allowDecimal = false,
             inputHint = "Enter 1 for yes, 0 for no",
+            skillTag = "divisibility",
         )
     }
 
@@ -427,6 +453,7 @@ object Generators {
             "${Format.groupedInt(dividend)} ÷ $divisor",
             q.toLong(),
             hint,
+            "div_2digit",
         )
     }
 
@@ -476,6 +503,7 @@ object Generators {
             tolerancePercent = 3.0,
             allowDecimal = true,
             inputHint = null,
+            skillTag = "tip_percent",
         )
     }
 
@@ -497,6 +525,7 @@ object Generators {
                 tolerancePercent = 3.0,
                 allowDecimal = true,
                 inputHint = null,
+            skillTag = "estimate_add_sub",
             )
         } else {
             val hi = maxOf(a, b + 400)
@@ -514,6 +543,7 @@ object Generators {
                 tolerancePercent = 3.0,
                 allowDecimal = true,
                 inputHint = null,
+            skillTag = "estimate_add_sub",
             )
         }
     }
@@ -536,6 +566,7 @@ object Generators {
             tolerancePercent = 3.0,
             allowDecimal = true,
             inputHint = null,
+            skillTag = "estimate_mul",
         )
     }
 
@@ -556,6 +587,7 @@ object Generators {
             tolerancePercent = 3.0,
             allowDecimal = true,
             inputHint = null,
+            skillTag = "estimate_div",
         )
     }
 
@@ -577,6 +609,7 @@ object Generators {
             tolerancePercent = 2.0,
             allowDecimal = true,
             inputHint = null,
+            skillTag = "square_root",
         )
     }
 
@@ -598,6 +631,7 @@ object Generators {
             tolerancePercent = 2.0,
             allowDecimal = true,
             inputHint = null,
+            skillTag = "rule_70_110",
         )
     }
 
@@ -619,7 +653,7 @@ object Generators {
         val b = base + bOff
         val product = a * b
         val hint = "Close-together: $base × ($base + $aOff + $bOff) + ($aOff)×($bOff) = ${Format.groupedInt(product)}"
-        return exactInt(CategoryId.ADVANCED_MUL, "$a × $b", product.toLong(), hint)
+        return exactInt(CategoryId.ADVANCED_MUL, "$a × $b", product.toLong(), hint, "close_together")
     }
 
     private fun square3Near(rng: Rng): Problem {
@@ -628,7 +662,7 @@ object Generators {
         val n = hundred + d
         val square = n * n
         val hint = "Shift by ${abs(d)}: ${n + d} × ${n - d} + ${d * d} = ${Format.groupedInt(square)}"
-        return exactInt(CategoryId.ADVANCED_MUL, "$n²", square.toLong(), hint)
+        return exactInt(CategoryId.ADVANCED_MUL, "$n²", square.toLong(), hint, "square_3digit")
     }
 
     private fun mul3x2Easy(rng: Rng): Problem {
@@ -653,6 +687,7 @@ object Generators {
             "${Format.groupedInt(three)} × $two",
             product.toLong(),
             hint,
+            "mul_3x2",
         )
     }
 
@@ -666,6 +701,7 @@ object Generators {
             "${Format.groupedInt(three)} × $two",
             product.toLong(),
             hint,
+            "mul_3x2",
         )
     }
 
@@ -679,7 +715,7 @@ object Generators {
         } else {
             "Shift by ${abs(d)}: ${n + d} × ${n - d} + ${d * d} = ${Format.groupedInt(square)}"
         }
-        return exactInt(CategoryId.ADVANCED_MUL, "$n²", square.toLong(), hint)
+        return exactInt(CategoryId.ADVANCED_MUL, "$n²", square.toLong(), hint, "square_3digit")
     }
 
     private fun mul3x3(rng: Rng): Problem {
@@ -706,6 +742,7 @@ object Generators {
             "${Format.groupedInt(a)} × ${Format.groupedInt(b)}",
             product.toLong(),
             hint,
+            "mul_3x3",
         )
     }
 
@@ -742,6 +779,8 @@ object Generators {
                 "$inches in → cm",
                 exact,
                 "×2.5 then +1.5%: ${inches * 2.5} + ${Format.compactNumber(inches * 2.5 * 0.015, 2)} ≈ ${Format.compactNumber(exact, 1)} cm",
+                "inches_cm",
+                inches / 2.54,
             )
         } else {
             val cm = rng.pick(listOf(20, 30, 40, 50, 60, 80, 100, 120, 150, 180))
@@ -750,6 +789,8 @@ object Generators {
                 "$cm cm → in",
                 exact,
                 "×0.4 then −1.5%: ${Format.compactNumber(cm * 0.4, 1)} − ${Format.compactNumber(cm * 0.4 * 0.015, 2)} ≈ ${Format.compactNumber(exact, 1)} in",
+                "inches_cm",
+                cm * 2.54,
             )
         }
     }
@@ -763,6 +804,8 @@ object Generators {
                 "$feet ft → m",
                 exact,
                 "÷3 then −8.5%: ${Format.compactNumber(feet / 3.0, 2)} − 8.5% ≈ ${Format.compactNumber(exact, 2)} m",
+                "feet_meters",
+                feet / 0.3048,
             )
         } else {
             val meters = rng.pick(listOf(2, 3, 5, 8, 10, 12, 15, 20))
@@ -771,6 +814,8 @@ object Generators {
                 "$meters m → ft",
                 exact,
                 "×3.3: $meters × 3.3 ≈ ${Format.compactNumber(exact, 1)} ft",
+                "feet_meters",
+                meters * 0.3048,
             )
         }
     }
@@ -787,6 +832,8 @@ object Generators {
                 "$label → cm",
                 exact,
                 "Anchor ${feet} ft ≈ ${Format.compactNumber(feet * 30.48, 1)} cm, then + ${Format.compactNumber(inches * 2.54, 1)} cm → ${Format.compactNumber(exact, 1)} cm",
+                "feet_inches_cm",
+                totalIn / 2.54,
             )
         } else {
             val exact = totalIn * 0.0254
@@ -794,6 +841,8 @@ object Generators {
                 "$label → m",
                 exact,
                 "$label ≈ ${Format.compactNumber(exact, 2)} m (each foot ≈ 0.305 m)",
+                "feet_inches_cm",
+                totalIn * 0.0254 * 3.28084,
             )
         }
     }
@@ -807,6 +856,8 @@ object Generators {
                 "${Format.groupedInt(sqft)} sq ft → m²",
                 exact,
                 "÷10 then −7%: ${sqft / 10} − 7% ≈ ${Format.compactNumber(exact, 1)} m²",
+                "sq_ft_sq_m",
+                sqft / 0.09290304,
             )
         } else {
             val m2 = rng.pick(listOf(20, 40, 50, 75, 80, 100, 120, 150))
@@ -815,6 +866,8 @@ object Generators {
                 "$m2 m² → sq ft",
                 exact,
                 "×10 then +7.5%: ${m2 * 10} + 7.5% ≈ ${Format.groupedInt(round(exact).toInt())} sq ft",
+                "sq_ft_sq_m",
+                m2 * 0.09290304,
             )
         }
     }
@@ -829,6 +882,8 @@ object Generators {
                     "${Format.groupedInt(yd)} yd → m",
                     exact,
                     "Subtract ~8.5%: $yd − ${Format.compactNumber(yd * 0.085, 1)} ≈ ${Format.compactNumber(exact, 1)} m",
+                    "yards_meters",
+                    yd / 0.9144,
                 )
             }
             1 -> {
@@ -838,6 +893,8 @@ object Generators {
                     "${Format.groupedInt(yd)} yd → km",
                     exact,
                     "1,100 yd ≈ 1 km, so ${Format.groupedInt(yd)} yd ≈ ${Format.compactNumber(exact, 2)} km",
+                    "yards_meters",
+                    yd / 0.9144,
                 )
             }
             else -> {
@@ -847,6 +904,8 @@ object Generators {
                     "$km km → yd",
                     exact,
                     "×1,100 then −0.6%: ${km * 1100} − ${Format.compactNumber(km * 1100 * 0.006, 1)} ≈ ${Format.groupedInt(round(exact).toInt())} yd",
+                    "yards_meters",
+                    km * 0.9144,
                 )
             }
         }
@@ -861,6 +920,8 @@ object Generators {
                 "$mi mi → km",
                 exact,
                 "×1.6: $mi × 1.6 = ${Format.compactNumber(mi * 1.6, 1)}, nudge toward ${Format.compactNumber(exact, 1)} km",
+                "miles_km",
+                mi / 1.609344,
             )
         } else {
             val km = rng.pick(listOf(5, 8, 10, 13, 21, 42, 50, 100))
@@ -869,11 +930,19 @@ object Generators {
                 "$km km → mi",
                 exact,
                 "×0.6 then +3%: ${Format.compactNumber(km * 0.6, 1)} + 3% ≈ ${Format.compactNumber(exact, 1)} mi",
+                "miles_km",
+                km * 1.609344,
             )
         }
     }
 
-    private fun conversionProblem(prompt: String, exact: Double, hint: String) = Problem(
+    private fun conversionProblem(
+        prompt: String,
+        exact: Double,
+        hint: String,
+        skillTag: String,
+        inverseAnswer: Double,
+    ) = Problem(
         categoryId = CategoryId.CONVERSIONS,
         sourceCategoryId = CategoryId.CONVERSIONS,
         sourceTier = 1,
@@ -885,6 +954,8 @@ object Generators {
         tolerancePercent = 3.0,
         allowDecimal = true,
         inputHint = null,
+        skillTag = skillTag,
+        inverseAnswer = inverseAnswer,
     )
 
     private fun wildCard(
@@ -911,6 +982,7 @@ object Generators {
         prompt: String,
         answer: Long,
         hint: String,
+        skillTag: String,
     ) = Problem(
         categoryId = category,
         sourceCategoryId = category,
@@ -923,6 +995,7 @@ object Generators {
         tolerancePercent = null,
         allowDecimal = false,
         inputHint = null,
+        skillTag = skillTag,
     )
 
     private fun endsHigh(n: Int) = n % 10 >= 8

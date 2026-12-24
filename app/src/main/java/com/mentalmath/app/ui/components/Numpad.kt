@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.sp
 import com.mentalmath.app.ui.theme.Cobalt
 import com.mentalmath.app.ui.theme.Hairline
 import com.mentalmath.app.ui.theme.Ink
+import com.mentalmath.app.ui.theme.LocalMissFlash
 import com.mentalmath.app.ui.theme.PaperWhite
+import com.mentalmath.app.ui.theme.flashAccent
 
 @Composable
 fun Numpad(
@@ -103,6 +105,9 @@ private fun Key(
     tall: Boolean = false,
 ) {
     val shadow = 4.dp
+    val flash = LocalMissFlash.current
+    val accent = flashAccent(flash, Cobalt)
+    val border = if (filled) accent else flashAccent(flash, Hairline)
     Box(
         modifier = modifier
             .height(if (tall) 58.dp else 56.dp)
@@ -112,13 +117,13 @@ private fun Key(
             Modifier
                 .matchParentSize()
                 .offset(shadow, shadow)
-                .background(Cobalt, RectangleShape),
+                .background(accent, RectangleShape),
         )
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(if (filled) Cobalt else PaperWhite, RectangleShape)
-                .border(1.dp, if (filled) Cobalt else Hairline, RectangleShape)
+                .background(if (filled) accent else PaperWhite, RectangleShape)
+                .border(1.dp, border, RectangleShape)
                 .clickable(
                     enabled = !muted || label == "⌫",
                     interactionSource = remember { MutableInteractionSource() },

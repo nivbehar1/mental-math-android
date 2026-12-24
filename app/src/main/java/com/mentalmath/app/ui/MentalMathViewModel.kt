@@ -8,12 +8,18 @@ import com.mentalmath.app.data.ProgressStore
 import com.mentalmath.app.domain.AppProgress
 import com.mentalmath.app.domain.Catalog
 import com.mentalmath.app.domain.CategoryId
+import com.mentalmath.app.domain.FailureType
 import com.mentalmath.app.domain.GradeResult
 import com.mentalmath.app.domain.Grading
+import com.mentalmath.app.domain.MistakeAnalyzer
+import com.mentalmath.app.domain.MistakeClassifier
+import com.mentalmath.app.domain.MistakeEvent
 import com.mentalmath.app.domain.Problem
 import com.mentalmath.app.domain.ProblemFactory
 import com.mentalmath.app.domain.ProgressRules
 import com.mentalmath.app.domain.RunRecord
+import com.mentalmath.app.domain.UnlockMeter
+import com.mentalmath.app.domain.Weakness
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +44,7 @@ sealed interface Screen {
         val newHighScore: Boolean,
         val unlockedNextTier: Boolean,
         val nextTier: Int?,
+        val meter: UnlockMeter,
     ) : Screen
 }
 
@@ -47,7 +54,10 @@ data class GameState(
     val streak: Int = 0,
     val remainingMs: Long,
     val totalMs: Long,
-    val pulse: Float = 0f,
+    val pulseToken: Int = 0,
+    val unlockedDuringRun: Int? = null,
+    val showUnlockBanner: Boolean = false,
+    val inputLocked: Boolean = false,
 )
 
 data class UiState(
@@ -55,7 +65,12 @@ data class UiState(
     val progress: AppProgress = AppProgress(),
     val selectedTier: Map<CategoryId, Int> = CategoryId.entries.associateWith { 1 },
     val tricksExpanded: Boolean = false,
+    val coachExpanded: Boolean = false,
     val game: GameState? = null,
+    val mistakes: List<MistakeEvent> = emptyList(),
+    val weaknesses: List<Weakness> = emptyList(),
+    val missFlash: Float = 0f,
+    val pulseToken: Int = 0,
 )
 
 class MentalMathViewModel(application: Application) : AndroidViewModel(application) {
@@ -66,6 +81,7 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var timerJob: Job? = null
+    private var flashJob: Job? = null
     private val random = Random.Default
 
     init {
@@ -82,6 +98,16 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
                 }
             }
         }
+        viewModelScope.launch {
+            store.mistakes.collect { mistakes ->
+                _state.update {
+                    it.copy(
+                        mistakes = mistakes,
+                        weaknesses = MistakeAnalyzer.analyze(mistakes),
+                    )
+                }
+            }
+        }
     }
 
     fun openCategory(id: CategoryId) {
@@ -91,25 +117,71 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
                 screen = Screen.Lobby(id),
                 selectedTier = it.selectedTier + (id to unlocked),
                 tricksExpanded = false,
+                coachExpanded = false,
             )
         }
     }
 
     fun goHome() {
         stopTimer()
-        _state.update { it.copy(screen = Screen.Home, game = null) }
+        flashJob?.cancel()
+        _state.update {
+            it.copy(
+                screen = Screen.Home,
+                game = null,
+                tricksExpanded = false,
+                missFlash = 0f,
+            )
+        }
     }
 
     fun backFromLobby() = goHome()
 
-    fun selectTier(tier: Int) {
+    fun onSystemBack(): Boolean {
+        val ui = _state.value
+        if (ui.coachExpanded) {
+            _state.update { it.copy(coachExpanded = false) }
+            return true
+        }
+        if (ui.tricksExpanded) {
+            _state.update { it.copy(tricksExpanded = false) }
+            return true
+        }
+        return when (ui.screen) {
+            Screen.Home -> false
+            is Screen.Lobby -> {
+                goHome()
+                true
+            }
+            is Screen.Game -> {
+                backFromGame()
+                true
+            }
+            is Screen.Summary -> {
+                openCategory(ui.screen.categoryId)
+                true
+            }
+        }
+    }
+
+    fun launchTier(tier: Int) {
         val screen = _state.value.screen as? Screen.Lobby ?: return
-        if (!ProgressRules.canPlay(_state.value.progress, screen.categoryId, tier)) return
-        _state.update { it.copy(selectedTier = it.selectedTier + (screen.categoryId to tier)) }
+        val playable = ProgressRules.launchTier(_state.value.progress, screen.categoryId, tier) ?: return
+        startRun(screen.categoryId, playable)
     }
 
     fun toggleTricks() {
         _state.update { it.copy(tricksExpanded = !it.tricksExpanded) }
+    }
+
+    fun toggleCoach() {
+        if (_state.value.weaknesses.isEmpty()) return
+        _state.update { it.copy(coachExpanded = !it.coachExpanded) }
+    }
+
+    fun practiceWeakness(categoryId: CategoryId) {
+        _state.update { it.copy(coachExpanded = false) }
+        openCategory(categoryId)
     }
 
     fun toggleSound() {
@@ -122,12 +194,6 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             store.save(ProgressRules.withHaptics(_state.value.progress, !_state.value.progress.hapticsEnabled))
         }
-    }
-
-    fun startSelected() {
-        val screen = _state.value.screen as? Screen.Lobby ?: return
-        val tier = _state.value.selectedTier[screen.categoryId] ?: 1
-        startRun(screen.categoryId, tier)
     }
 
     fun playAgain() {
@@ -143,13 +209,14 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun backFromGame() {
         stopTimer()
+        flashJob?.cancel()
         val game = _state.value.screen as? Screen.Game ?: return goHome()
-        _state.update { it.copy(screen = Screen.Lobby(game.categoryId), game = null) }
+        _state.update { it.copy(screen = Screen.Lobby(game.categoryId), game = null, missFlash = 0f) }
     }
 
     fun appendDigit(digit: Char) {
         val game = _state.value.game ?: return
-        if (game.input.length >= 12) return
+        if (game.inputLocked || game.input.length >= 12) return
         val next = when {
             game.input == "0" -> digit.toString()
             else -> game.input + digit
@@ -160,7 +227,7 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun appendDecimal() {
         val game = _state.value.game ?: return
-        if (!game.problem.allowDecimal || game.input.contains('.')) return
+        if (game.inputLocked || !game.problem.allowDecimal || game.input.contains('.')) return
         val next = if (game.input.isEmpty()) "0." else game.input + "."
         _state.update { it.copy(game = game.copy(input = next)) }
         tones.playDigit(_state.value.progress.soundEnabled)
@@ -168,7 +235,7 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
 
     fun backspace() {
         val game = _state.value.game ?: return
-        if (game.input.isEmpty()) return
+        if (game.inputLocked || game.input.isEmpty()) return
         _state.update { it.copy(game = game.copy(input = game.input.dropLast(1))) }
         tones.playBackspace(_state.value.progress.soundEnabled)
     }
@@ -177,40 +244,51 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
         val ui = _state.value
         val game = ui.game ?: return
         val screen = ui.screen as? Screen.Game ?: return
-        if (game.input.isBlank() || game.input == ".") return
+        if (game.inputLocked || game.input.isBlank() || game.input == ".") return
         tones.playSubmit(ui.progress.soundEnabled)
         val grade = Grading.grade(game.problem, game.input)
         if (grade.correct) {
             tones.playCorrect(ui.progress.soundEnabled)
             val nextStreak = game.streak + 1
-            val problem = ProblemFactory.next(screen.categoryId, screen.tier, ui.progress, random)
+            val unlock = ProgressRules.applyCorrectAnswer(ui.progress, screen.categoryId, screen.tier, nextStreak)
+            if (unlock.progress != ui.progress) {
+                viewModelScope.launch { store.save(unlock.progress) }
+            }
+            val problem = ProblemFactory.next(screen.categoryId, screen.tier, unlock.progress, random)
             val total = ProblemFactory.timeSeconds(screen.categoryId, screen.tier) * 1000L
+            val pulse = ui.pulseToken + 1
             _state.update {
                 it.copy(
+                    progress = unlock.progress,
+                    pulseToken = pulse,
                     game = GameState(
                         problem = problem,
                         streak = nextStreak,
                         remainingMs = total,
                         totalMs = total,
-                        pulse = 1f,
+                        pulseToken = pulse,
+                        unlockedDuringRun = unlock.nextTier ?: game.unlockedDuringRun,
+                        showUnlockBanner = unlock.unlockedNextTier || game.showUnlockBanner,
                     ),
                 )
             }
             startTimer()
         } else {
-            finishRun(timedOut = false, grade = grade, userAnswer = game.input)
+            beginMiss(timedOut = false, grade = grade, userAnswer = game.input)
         }
     }
 
     private fun startRun(categoryId: CategoryId, tier: Int) {
         val progress = _state.value.progress
-        if (!ProgressRules.canPlay(progress, categoryId, tier)) return
+        if (ProgressRules.launchTier(progress, categoryId, tier) == null) return
         val problem = ProblemFactory.next(categoryId, tier, progress, random)
         val total = ProblemFactory.timeSeconds(categoryId, tier) * 1000L
+        flashJob?.cancel()
         _state.update {
             it.copy(
                 screen = Screen.Game(categoryId, tier),
                 selectedTier = it.selectedTier + (categoryId to tier),
+                missFlash = 0f,
                 game = GameState(problem = problem, remainingMs = total, totalMs = total),
             )
         }
@@ -223,18 +301,52 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
             while (true) {
                 delay(50)
                 val game = _state.value.game ?: break
+                if (game.inputLocked) break
                 val remaining = game.remainingMs - 50
-                val pulse = (game.pulse - 0.08f).coerceAtLeast(0f)
                 if (remaining <= 0L) {
-                    _state.update { it.copy(game = game.copy(remainingMs = 0L, pulse = pulse)) }
+                    _state.update { it.copy(game = game.copy(remainingMs = 0L)) }
                     val grade = Grading.grade(game.problem, game.input)
-                    finishRun(timedOut = true, grade = grade.copy(correct = false), userAnswer = game.input)
+                    beginMiss(timedOut = true, grade = grade.copy(correct = false), userAnswer = game.input)
                     break
                 } else {
-                    _state.update { it.copy(game = game.copy(remainingMs = remaining, pulse = pulse)) }
+                    _state.update { it.copy(game = game.copy(remainingMs = remaining)) }
                 }
             }
         }
+    }
+
+    private fun beginMiss(timedOut: Boolean, grade: GradeResult, userAnswer: String) {
+        stopTimer()
+        val ui = _state.value
+        val game = ui.game ?: return
+        tones.playMiss(ui.progress.soundEnabled)
+        recordMistake(game.problem, grade.parsedAnswer, timedOut)
+        _state.update { it.copy(game = game.copy(inputLocked = true), missFlash = 1f) }
+        flashJob?.cancel()
+        flashJob = viewModelScope.launch {
+            val steps = 8
+            repeat(steps) { index ->
+                delay(50)
+                val flash = 1f - (index + 1) / steps.toFloat()
+                _state.update { it.copy(missFlash = flash.coerceAtLeast(0f)) }
+            }
+            finishRun(timedOut = timedOut, grade = grade, userAnswer = userAnswer)
+        }
+    }
+
+    private fun recordMistake(problem: Problem, userAnswer: Double?, timedOut: Boolean) {
+        val (failure, pattern) = MistakeClassifier.classify(problem, userAnswer, timedOut)
+        val event = MistakeEvent(
+            categoryId = problem.categoryId,
+            sourceCategoryId = problem.sourceCategoryId,
+            tier = problem.sourceTier,
+            skillTag = problem.skillTag,
+            failureType = if (timedOut) FailureType.TIMEOUT else failure,
+            errorPattern = pattern,
+            prompt = problem.prompt,
+            timestampMs = System.currentTimeMillis(),
+        )
+        viewModelScope.launch { store.appendMistake(event) }
     }
 
     private fun finishRun(timedOut: Boolean, grade: GradeResult, userAnswer: String) {
@@ -242,16 +354,19 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
         val ui = _state.value
         val screen = ui.screen as? Screen.Game ?: return
         val game = ui.game ?: return
-        tones.playMiss(ui.progress.soundEnabled)
         val transition = ProgressRules.applyRun(
             ui.progress,
             RunRecord(screen.categoryId, screen.tier, game.streak),
         )
         viewModelScope.launch { store.save(transition.progress) }
+        val unlocked = transition.unlockedNextTier || game.unlockedDuringRun != null
+        val nextTier = transition.nextTier ?: game.unlockedDuringRun
+        val meter = ProgressRules.meter(transition.progress, screen.categoryId, screen.tier, game.streak)
         _state.update {
             it.copy(
                 progress = transition.progress,
                 game = null,
+                missFlash = 0f,
                 screen = Screen.Summary(
                     categoryId = screen.categoryId,
                     tier = screen.tier,
@@ -261,8 +376,9 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
                     grade = grade,
                     timedOut = timedOut,
                     newHighScore = transition.newHighScore && game.streak > 0,
-                    unlockedNextTier = transition.unlockedNextTier,
-                    nextTier = transition.nextTier,
+                    unlockedNextTier = unlocked,
+                    nextTier = nextTier,
+                    meter = meter,
                 ),
             )
         }
@@ -275,11 +391,10 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
 
     override fun onCleared() {
         stopTimer()
+        flashJob?.cancel()
         tones.release()
         super.onCleared()
     }
-
-    fun bestFor(id: CategoryId): Int = _state.value.progress.progress(id).highScore
 
     fun specTitle(id: CategoryId) = Catalog.spec(id).title
 }

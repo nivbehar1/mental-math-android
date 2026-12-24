@@ -17,19 +17,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mentalmath.app.domain.Catalog
 import com.mentalmath.app.domain.CategoryId
 import com.mentalmath.app.domain.Grading
+import com.mentalmath.app.domain.UnlockMeter
 import com.mentalmath.app.ui.GameState
 import com.mentalmath.app.ui.components.Numpad
 import com.mentalmath.app.ui.components.PaperCard
+import com.mentalmath.app.ui.components.UnlockMeterBar
 import com.mentalmath.app.ui.theme.Cobalt
 import com.mentalmath.app.ui.theme.Hairline
 import com.mentalmath.app.ui.theme.InkMuted
+import com.mentalmath.app.ui.theme.LocalMissFlash
 import com.mentalmath.app.ui.theme.Type
+import com.mentalmath.app.ui.theme.flashAccent
 
 @Composable
 fun GameScreen(
@@ -37,6 +42,7 @@ fun GameScreen(
     tier: Int,
     best: Int,
     game: GameState,
+    meter: UnlockMeter,
     onBack: () -> Unit,
     onDigit: (Char) -> Unit,
     onDecimal: () -> Unit,
@@ -44,6 +50,7 @@ fun GameScreen(
     onSubmit: () -> Unit,
 ) {
     val fraction = if (game.totalMs == 0L) 0f else game.remainingMs.toFloat() / game.totalMs.toFloat()
+    val accent = flashAccent(LocalMissFlash.current, Cobalt)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -70,18 +77,31 @@ fun GameScreen(
                         modifier = Modifier
                             .fillMaxWidth(fraction.coerceIn(0f, 1f))
                             .height(8.dp)
-                            .background(Cobalt, RectangleShape),
+                            .background(accent, RectangleShape),
                     )
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Streak  ${game.streak}", style = Type.label.copy(color = Cobalt))
+                    Text("Streak  ${game.streak}", style = Type.label.copy(color = accent))
                     Text("Best  $best", style = Type.label)
                     Text("T$tier", style = Type.label)
                     if (categoryId == CategoryId.WILD_CARD) {
-                        Text(Catalog.spec(game.problem.sourceCategoryId).shortTitle, style = Type.label.copy(color = Cobalt))
+                        Text(Catalog.spec(game.problem.sourceCategoryId).shortTitle, style = Type.label.copy(color = accent))
                     }
                 }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        UnlockMeterBar(meter)
+        if (game.showUnlockBanner && game.unlockedDuringRun != null) {
+            Spacer(Modifier.height(8.dp))
+            PaperCard(Modifier.fillMaxWidth()) {
+                Text(
+                    "Tier ${game.unlockedDuringRun} Unlocked!",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    color = accent,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
 
@@ -107,7 +127,7 @@ fun GameScreen(
                 ) {
                     Text(
                         game.input.ifBlank { " " },
-                        style = Type.answer,
+                        style = Type.answer.copy(color = flashAccent(LocalMissFlash.current, Type.answer.color)),
                     )
                     val hint = Grading.toleranceHint(game.problem) ?: game.problem.inputHint
                     if (hint != null) {

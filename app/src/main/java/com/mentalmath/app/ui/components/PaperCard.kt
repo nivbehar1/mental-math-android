@@ -16,7 +16,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mentalmath.app.ui.theme.Cobalt
 import com.mentalmath.app.ui.theme.Hairline
+import com.mentalmath.app.ui.theme.LocalMissFlash
 import com.mentalmath.app.ui.theme.PaperWhite
+import com.mentalmath.app.ui.theme.flashAccent
 
 @Composable
 fun PaperCard(
@@ -26,12 +28,15 @@ fun PaperCard(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val flash = LocalMissFlash.current
+    val accent = flashAccent(flash, Cobalt)
+    val border = flashAccent(flash, Hairline)
     Box(modifier = modifier.padding(end = shadow, bottom = shadow)) {
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .offset(x = shadow, y = shadow)
-                .background(Cobalt, RectangleShape),
+                .background(accent, RectangleShape),
         )
         val clickMod = if (onClick != null) {
             Modifier.clickable(
@@ -46,7 +51,7 @@ fun PaperCard(
             modifier = Modifier
                 .then(if (fill) Modifier.matchParentSize() else Modifier)
                 .background(PaperWhite, RectangleShape)
-                .border(1.dp, Hairline, RectangleShape)
+                .border(1.dp, border, RectangleShape)
                 .then(clickMod),
             content = content,
         )
@@ -60,19 +65,21 @@ fun PaperButton(
     onClick: () -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val flash = LocalMissFlash.current
+    val accent = flashAccent(flash, Cobalt)
     val shadow = 5.dp
     Box(modifier = modifier.padding(end = shadow, bottom = shadow)) {
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .offset(x = shadow, y = shadow)
-                .background(if (filled) Cobalt else Cobalt.copy(alpha = 0.35f), RectangleShape),
+                .background(if (filled) accent else accent.copy(alpha = 0.35f), RectangleShape),
         )
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(if (filled) Cobalt else PaperWhite, RectangleShape)
-                .border(1.dp, Cobalt, RectangleShape)
+                .background(if (filled) accent else PaperWhite, RectangleShape)
+                .border(1.dp, accent, RectangleShape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

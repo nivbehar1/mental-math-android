@@ -1,9 +1,81 @@
 package com.mentalmath.app.domain
 
+data class UnlockMeter(
+    val current: Int,
+    val target: Int,
+    val label: String,
+    val fraction: Float,
+    val trackingUnlock: Boolean,
+    val unlockedNext: Boolean,
+    val atMaxTier: Boolean,
+)
+
 object ProgressRules {
     fun canPlay(progress: AppProgress, categoryId: CategoryId, tier: Int): Boolean {
         if (tier !in 1..5) return false
         return tier <= progress.progress(categoryId).unlockedTier
+    }
+
+    fun launchTier(progress: AppProgress, categoryId: CategoryId, tier: Int): Int? =
+        if (canPlay(progress, categoryId, tier)) tier else null
+
+    fun meter(
+        progress: AppProgress,
+        categoryId: CategoryId,
+        tier: Int,
+        streak: Int,
+    ): UnlockMeter {
+        val spec = Catalog.spec(categoryId)
+        val unlocked = progress.progress(categoryId).unlockedTier
+        val target = spec.streakToUnlock
+        val atMax = unlocked >= 5 && tier >= 5
+        val tracking = tier == unlocked && unlocked < 5
+        val current = when {
+            tracking -> streak.coerceAtMost(target)
+            tier < unlocked -> target
+            else -> streak
+        }
+        val fraction = if (target <= 0) 0f else (current.toFloat() / target.toFloat()).coerceIn(0f, 1f)
+        val label = when {
+            tracking -> "$current / $target"
+            atMax -> "Max tier"
+            tier < unlocked -> "Cleared"
+            else -> "$streak"
+        }
+        return UnlockMeter(
+            current = current,
+            target = target,
+            label = label,
+            fraction = if (tracking || tier < unlocked) fraction else 0f,
+            trackingUnlock = tracking,
+            unlockedNext = tier < unlocked,
+            atMaxTier = atMax,
+        )
+    }
+
+    fun applyCorrectAnswer(
+        progress: AppProgress,
+        categoryId: CategoryId,
+        tier: Int,
+        streak: Int,
+    ): ProgressTransition {
+        val spec = Catalog.spec(categoryId)
+        val current = progress.progress(categoryId)
+        val frontier = tier == current.unlockedTier
+        val frontierBest = if (frontier) maxOf(current.frontierBestStreak, streak) else current.frontierBestStreak
+        val highScore = maxOf(current.highScore, streak)
+        val unlock = frontier && current.unlockedTier < 5 && streak >= spec.streakToUnlock
+        val updated = current.copy(
+            unlockedTier = if (unlock) current.unlockedTier + 1 else current.unlockedTier,
+            highScore = highScore,
+            frontierBestStreak = if (unlock) 0 else frontierBest,
+        )
+        return ProgressTransition(
+            progress = progress.copy(categories = progress.categories + (categoryId to updated)),
+            newHighScore = streak > current.highScore,
+            unlockedNextTier = unlock,
+            nextTier = if (unlock) updated.unlockedTier else null,
+        )
     }
 
     fun applyRun(progress: AppProgress, run: RunRecord): ProgressTransition {
@@ -16,7 +88,16 @@ object ProgressRules {
             current.unlockedTier < 5 &&
             run.streak >= spec.streakToUnlock
         val unlockedTier = if (unlock) current.unlockedTier + 1 else current.unlockedTier
-        val updated = current.copy(unlockedTier = unlockedTier, highScore = highScore)
+        val frontierBest = when {
+            unlock -> 0
+            playingFrontier -> maxOf(current.frontierBestStreak, run.streak)
+            else -> current.frontierBestStreak
+        }
+        val updated = current.copy(
+            unlockedTier = unlockedTier,
+            highScore = highScore,
+            frontierBestStreak = frontierBest,
+        )
         val nextProgress = progress.copy(
             categories = progress.categories + (run.categoryId to updated),
         )

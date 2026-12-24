@@ -23,6 +23,7 @@ import com.mentalmath.app.domain.Catalog
 import com.mentalmath.app.ui.Screen
 import com.mentalmath.app.ui.components.PaperButton
 import com.mentalmath.app.ui.components.PaperCard
+import com.mentalmath.app.ui.components.UnlockMeterBar
 import com.mentalmath.app.ui.theme.Cobalt
 import com.mentalmath.app.ui.theme.Danger
 import com.mentalmath.app.ui.theme.InkMuted
@@ -54,8 +55,15 @@ fun SummaryScreen(
                     Text("NEW HIGH SCORE", color = Success, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                 }
                 if (summary.unlockedNextTier) {
-                    Text("TIER ${summary.nextTier} UNLOCKED", color = Cobalt, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                    Text("Tier ${summary.nextTier} Unlocked!", color = Cobalt, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                 }
+                UnlockMeterBar(
+                    summary.meter.copy(
+                        fraction = if (summary.unlockedNextTier) 1f else summary.meter.fraction,
+                        label = if (summary.unlockedNextTier) "${summary.meter.target} / ${summary.meter.target}" else summary.meter.label,
+                    ),
+                    caption = if (summary.unlockedNextTier) "Unlock complete" else "Unlock progress",
+                )
                 Text(
                     if (summary.timedOut) "Time ran out" else "Miss",
                     style = Type.label.copy(color = Danger),

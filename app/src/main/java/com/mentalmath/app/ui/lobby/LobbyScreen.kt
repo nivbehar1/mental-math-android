@@ -15,16 +15,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mentalmath.app.domain.Catalog
 import com.mentalmath.app.domain.CategoryId
 import com.mentalmath.app.domain.LadderAxis
+import com.mentalmath.app.domain.ProgressRules
 import com.mentalmath.app.ui.UiState
-import com.mentalmath.app.ui.components.PaperButton
 import com.mentalmath.app.ui.components.PaperCard
+import com.mentalmath.app.ui.components.UnlockMeterBar
 import com.mentalmath.app.ui.theme.Cobalt
 import com.mentalmath.app.ui.theme.Ink
 import com.mentalmath.app.ui.theme.InkMuted
@@ -35,13 +35,11 @@ fun LobbyScreen(
     categoryId: CategoryId,
     state: UiState,
     onBack: () -> Unit,
-    onSelectTier: (Int) -> Unit,
+    onLaunchTier: (Int) -> Unit,
     onToggleTricks: () -> Unit,
-    onStart: () -> Unit,
 ) {
     val spec = Catalog.spec(categoryId)
     val progress = state.progress.progress(categoryId)
-    val selected = state.selectedTier[categoryId] ?: 1
 
     Column(
         modifier = Modifier
@@ -68,10 +66,15 @@ fun LobbyScreen(
         ) {
             spec.tiers.forEach { tier ->
                 val unlocked = tier.index <= progress.unlockedTier
-                val chosen = selected == tier.index
+                val meter = ProgressRules.meter(
+                    state.progress,
+                    categoryId,
+                    tier.index,
+                    if (tier.index == progress.unlockedTier) progress.frontierBestStreak else spec.streakToUnlock,
+                )
                 PaperCard(
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = if (unlocked) ({ onSelectTier(tier.index) }) else null,
+                    onClick = if (unlocked) ({ onLaunchTier(tier.index) }) else null,
                 ) {
                     Column(Modifier.padding(14.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -80,12 +83,8 @@ fun LobbyScreen(
                                 style = Type.title.copy(fontSize = 16.sp, color = if (unlocked) Ink else InkMuted),
                             )
                             Text(
-                                when {
-                                    !unlocked -> "Locked"
-                                    chosen -> "Selected"
-                                    else -> "Open"
-                                },
-                                style = Type.label.copy(color = if (chosen) Cobalt else InkMuted),
+                                if (unlocked) "Tap to play" else "Locked",
+                                style = Type.label.copy(color = if (unlocked) Cobalt else InkMuted),
                             )
                         }
                         Spacer(Modifier.height(4.dp))
@@ -105,6 +104,12 @@ fun LobbyScreen(
                                 "Reach a ${spec.streakToUnlock}-streak on Tier ${tier.index - 1} to unlock",
                                 style = Type.label.copy(color = Cobalt),
                             )
+                        } else if (tier.index == progress.unlockedTier && progress.unlockedTier < 5) {
+                            Spacer(Modifier.height(8.dp))
+                            UnlockMeterBar(meter, caption = "Best streak toward unlock")
+                        } else if (tier.index < progress.unlockedTier) {
+                            Spacer(Modifier.height(8.dp))
+                            UnlockMeterBar(meter.copy(fraction = 1f, label = "Cleared"), caption = "Tier cleared")
                         }
                     }
                 }
@@ -134,20 +139,6 @@ fun LobbyScreen(
                 }
             }
             Spacer(Modifier.height(8.dp))
-        }
-        PaperButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            onClick = onStart,
-        ) {
-            Text(
-                "Start  ·  Tier $selected",
-                modifier = Modifier.align(Alignment.Center),
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-            )
         }
     }
 }

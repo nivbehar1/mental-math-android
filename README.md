@@ -4,7 +4,7 @@ Native Android practice app for *Secrets of Mental Math* (Benjamin & Shermer), p
 
 ## Play
 
-Survival streak: answer until a miss or timeout. Explicit **Submit** on the in-app numpad. Reaching a tier's streak threshold unlocks the next difficulty tier. Each unlock steps up either problem complexity or time-per-problem.
+Survival streak: answer until a miss or timeout. Explicit **Submit** on the in-app numpad. Tap an unlocked tier to start. The live `y / x` meter tracks progress toward the next unlock. Reaching a tier's streak threshold unlocks the next difficulty tier. Each unlock steps up either problem complexity or time-per-problem. Recurring mistakes surface on the home-screen Weakness Coach.
 
 ## Build
 
@@ -37,6 +37,6 @@ Replace those files with recorded clips of the same names to swap in real numpad
 
 ## Architecture
 
-- `domain/` — problem generators, difficulty ladders, tolerance grading, trick walkthroughs, Wild Card mixer, unlock rules
-- `data/` — DataStore persistence for high scores, unlocked tiers, sound, and haptics
+- `domain/` — problem generators, difficulty ladders, tolerance grading, trick walkthroughs, Wild Card mixer, unlock rules, mistake-pattern analyzer
+- `data/` — DataStore persistence for high scores, unlocked tiers, frontier streaks, mistake log, sound, and haptics
 - `ui/` — Jetpack Compose screens
