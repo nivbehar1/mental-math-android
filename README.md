@@ -6,7 +6,7 @@ Native Android practice app based on *Secrets of Mental Math* (Benjamin & Sherme
 
 Download the latest APK from [Releases](https://github.com/nivbehar1/mental-math-android/releases/latest).
 
-1. Open that Releases page on your Pixel and tap `mental-math-latest.apk` (or `mental-math-v1.2.apk`).
+1. Open that Releases page on your Pixel and tap `mental-math-latest.apk` (or `mental-math-v1.3.apk`).
 2. Allow installs from the browser if prompted, then open the downloaded APK and tap **Install**.
 
 ## Build and test

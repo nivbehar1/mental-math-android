@@ -20,8 +20,10 @@ data class UnlockMeter(
 )
 
 object ProgressRules {
+    fun maxTier(categoryId: CategoryId): Int = Catalog.maxTier(categoryId)
+
     fun canPlay(progress: AppProgress, categoryId: CategoryId, tier: Int): Boolean {
-        if (tier !in 1..5) return false
+        if (tier !in 1..maxTier(categoryId)) return false
         return tier <= progress.progress(categoryId).unlockedTier
     }
 
@@ -36,9 +38,10 @@ object ProgressRules {
     ): UnlockMeter {
         val spec = Catalog.spec(categoryId)
         val unlocked = progress.progress(categoryId).unlockedTier
+        val maxTier = spec.maxTier
         val target = spec.streakToUnlock
-        val atMax = unlocked >= 5 && tier >= 5
-        val tracking = tier == unlocked && unlocked < 5
+        val atMax = unlocked >= maxTier && tier >= maxTier
+        val tracking = tier == unlocked && unlocked < maxTier
         val current = when {
             tracking -> streak.coerceAtMost(target)
             tier < unlocked -> target
@@ -81,7 +84,7 @@ object ProgressRules {
         val frontier = tier == current.unlockedTier
         val frontierBest = if (frontier) maxOf(current.frontierBestStreak, tierStreak) else current.frontierBestStreak
         val highScore = maxOf(current.highScore, runStreak)
-        val unlock = frontier && current.unlockedTier < 5 && tierStreak >= spec.streakToUnlock
+        val unlock = frontier && current.unlockedTier < spec.maxTier && tierStreak >= spec.streakToUnlock
         val updated = current.copy(
             unlockedTier = if (unlock) current.unlockedTier + 1 else current.unlockedTier,
             highScore = highScore,
@@ -129,7 +132,7 @@ object ProgressRules {
         val highScore = maxOf(current.highScore, run.streak)
         val playingFrontier = run.tier == current.unlockedTier
         val unlock = playingFrontier &&
-            current.unlockedTier < 5 &&
+            current.unlockedTier < spec.maxTier &&
             run.tierStreak >= spec.streakToUnlock
         val unlockedTier = if (unlock) current.unlockedTier + 1 else current.unlockedTier
         val frontierBest = when {
@@ -158,4 +161,7 @@ object ProgressRules {
 
     fun withHaptics(progress: AppProgress, enabled: Boolean): AppProgress =
         progress.copy(hapticsEnabled = enabled)
+
+    fun resetProgress(progress: AppProgress): AppProgress =
+        ProgressMigration.resetTierProgress(progress)
 }

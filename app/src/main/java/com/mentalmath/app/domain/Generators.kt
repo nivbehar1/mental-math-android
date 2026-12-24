@@ -23,11 +23,11 @@ object Generators {
         val rng = Rng(random)
         return when (categoryId) {
             CategoryId.ADD_SUB -> addSub(tier, rng)
-            CategoryId.MULTIPLY_SQUARE -> multiplySquare(tier, rng)
+            CategoryId.MULTIPLY_SQUARE -> basicMul(tier, rng)
             CategoryId.INTERMEDIATE_MUL -> intermediate(tier, rng)
             CategoryId.DIVISION -> division(tier, rng)
             CategoryId.GUESSTIMATION -> guesstimation(tier, rng)
-            CategoryId.ADVANCED_MUL -> advanced(tier, rng)
+            CategoryId.ADVANCED_MUL -> squaringCubes(tier, rng)
             CategoryId.CONVERSIONS -> conversions(tier, rng)
             CategoryId.WILD_CARD -> wildCard(tier, rng, unlocked, random)
         }
@@ -37,7 +37,8 @@ object Generators {
         val addition = rng.bool()
         return when (tier) {
             1, 2 -> if (addition) add2(rng) else sub2(rng)
-            3, 4 -> if (addition) add3(rng) else sub3(rng)
+            3, 4 -> if (addition) add3x2(rng) else sub3x2(rng)
+            5, 6 -> if (addition) add3(rng) else sub3(rng)
             else -> if (addition) add4(rng) else sub4(rng)
         }.copy(sourceTier = tier)
     }
@@ -85,6 +86,56 @@ object Generators {
         return exactInt(
             CategoryId.ADD_SUB,
             "$a − $b",
+            diff.toLong(),
+            hint,
+            if (needsBorrow(a, b) || endsHigh(b)) "sub_complement" else "sub_left_to_right",
+        )
+    }
+
+    private fun add3x2(rng: Rng): Problem {
+        val a = rng.int(124..876)
+        val b = if (rng.chance(0.55)) {
+            rng.pick(listOf(18, 19, 28, 29, 38, 39, 48, 49, 58, 59, 68, 69, 78, 79))
+        } else {
+            rng.int(12..89)
+        }
+        val sum = a + b
+        val hint = if (endsHigh(b)) {
+            val up = ((b + 9) / 10) * 10
+            val over = up - b
+            "Round $b up to $up: ${Format.groupedInt(a)} + $up − $over = ${Format.groupedInt(sum)}"
+        } else {
+            val tens = (b / 10) * 10
+            val ones = b % 10
+            "Left to right: ${Format.groupedInt(a)} + $tens = ${Format.groupedInt(a + tens)}, then + $ones = ${Format.groupedInt(sum)}"
+        }
+        return exactInt(
+            CategoryId.ADD_SUB,
+            "${Format.groupedInt(a)} + $b",
+            sum.toLong(),
+            hint,
+            if (endsHigh(b)) "add_round_up" else "add_left_to_right",
+        )
+    }
+
+    private fun sub3x2(rng: Rng): Problem {
+        val a = rng.int(124..876)
+        val b = if (rng.chance(0.6)) {
+            rng.pick(listOf(17, 18, 19, 27, 28, 29, 37, 38, 39, 47, 48, 49).filter { it < a })
+        } else {
+            rng.int(12..minOf(89, a - 1))
+        }
+        val diff = a - b
+        val hint = if (needsBorrow(a, b) || endsHigh(b)) {
+            val up = ((b + 9) / 10) * 10
+            val comp = up - b
+            "Round $b up to $up: ${Format.groupedInt(a)} − $up + $comp = ${Format.groupedInt(diff)}"
+        } else {
+            "Left to right: ${Format.groupedInt(a)} − ${(b / 10) * 10} = ${Format.groupedInt(a - (b / 10) * 10)}, then − ${b % 10} = ${Format.groupedInt(diff)}"
+        }
+        return exactInt(
+            CategoryId.ADD_SUB,
+            "${Format.groupedInt(a)} − $b",
             diff.toLong(),
             hint,
             if (needsBorrow(a, b) || endsHigh(b)) "sub_complement" else "sub_left_to_right",
@@ -187,12 +238,11 @@ object Generators {
         )
     }
 
-    private fun multiplySquare(tier: Int, rng: Rng): Problem {
+    private fun basicMul(tier: Int, rng: Rng): Problem {
         val problem = when (tier) {
             1, 2 -> mul2x1(rng)
-            3 -> mul3x1(rng)
-            4, 5 -> square2(rng)
-            else -> square2(rng)
+            3, 4 -> mul3x1(rng)
+            else -> mul4x1(rng)
         }
         return problem.copy(sourceTier = tier)
     }
@@ -244,6 +294,29 @@ object Generators {
         )
     }
 
+    private fun mul4x1(rng: Rng): Problem {
+        val a = if (rng.chance(0.3)) {
+            rng.pick(listOf(1_025, 1_250, 1_500, 2_040, 2_500, 3_200, 4_050, 4_500, 5_008, 6_250, 7_500))
+        } else {
+            rng.int(1_112..8_764)
+        }
+        val b = rng.int(3..9)
+        val product = a * b
+        val hint = if (a % 10 >= 8) {
+            val up = ((a + 9) / 10) * 10
+            "Round ${Format.groupedInt(a)} up to ${Format.groupedInt(up)}: ${Format.groupedInt(up)} × $b − ${(up - a) * b} = ${Format.groupedInt(product)}"
+        } else {
+            "Left to right: thousands, hundreds, tens, then ones → ${Format.groupedInt(product)}"
+        }
+        return exactInt(
+            CategoryId.MULTIPLY_SQUARE,
+            "${Format.groupedInt(a)} × $b",
+            product.toLong(),
+            hint,
+            "mul_4x1",
+        )
+    }
+
     private fun square2(rng: Rng): Problem {
         val n = rng.int(11..99)
         val nearest = ((n + 5) / 10) * 10
@@ -255,14 +328,15 @@ object Generators {
         } else {
             "Shift by $d: $nearest × $other + ${d * d} = ${Format.groupedInt(square)}"
         }
-        return exactInt(CategoryId.MULTIPLY_SQUARE, "$n²", square.toLong(), hint, "square_2digit")
+        return exactInt(CategoryId.ADVANCED_MUL, "$n²", square.toLong(), hint, "square_2digit")
     }
 
     private fun intermediate(tier: Int, rng: Rng): Problem {
         val problem = when (tier) {
             1, 2 -> factor2x2(rng)
-            3 -> friendly2x2(rng)
-            else -> any2x2(rng)
+            3, 4 -> friendly2x2(rng)
+            5, 6 -> any2x2(rng)
+            else -> mul3x2General(rng)
         }
         return problem.copy(sourceTier = tier)
     }
@@ -347,9 +421,10 @@ object Generators {
 
     private fun division(tier: Int, rng: Rng): Problem {
         val problem = when (tier) {
-            1 -> div1(rng, digits = 3)
-            2 -> if (rng.chance(0.45)) divisibility(rng) else div1(rng, digits = 4)
-            else -> div2(rng)
+            1, 2 -> div1(rng, digits = 3)
+            3, 4 -> if (rng.chance(0.45)) divisibility(rng, tier) else div1(rng, digits = 4)
+            5, 6 -> div2(rng, fourDigit = false)
+            else -> div2(rng, fourDigit = true)
         }
         return problem.copy(sourceTier = tier)
     }
@@ -377,7 +452,7 @@ object Generators {
         )
     }
 
-    private fun divisibility(rng: Rng): Problem {
+    private fun divisibility(rng: Rng, tier: Int): Problem {
         val divisor = rng.pick(listOf(3, 4, 5, 6, 7, 8, 9, 11, 13))
         val yes = rng.bool()
         var n = rng.int(120..9876)
@@ -394,7 +469,7 @@ object Generators {
         return Problem(
             categoryId = CategoryId.DIVISION,
             sourceCategoryId = CategoryId.DIVISION,
-            sourceTier = 2,
+            sourceTier = tier,
             prompt = "Divisible? ${Format.groupedInt(n)} by $divisor",
             exactAnswer = answer.toDouble(),
             exactDisplay = if (divisible) "1 (yes)" else "0 (no)",
@@ -433,9 +508,8 @@ object Generators {
         }
     }
 
-    private fun div2(rng: Rng): Problem {
+    private fun div2(rng: Rng, fourDigit: Boolean): Problem {
         val divisor = rng.pick(listOf(11, 12, 13, 14, 15, 16, 18, 21, 22, 24, 25, 27, 28, 32, 35, 36))
-        val fourDigit = rng.bool()
         val minDividend = if (fourDigit) 1000 else 100
         val maxDividend = if (fourDigit) 9999 else 999
         val minQ = maxOf(2, (minDividend + divisor - 1) / divisor)
@@ -460,8 +534,8 @@ object Generators {
     private fun guesstimation(tier: Int, rng: Rng): Problem {
         val tol = Catalog.tier(CategoryId.GUESSTIMATION, tier).tolerancePercent
         val problem = when (tier) {
-            1 -> if (rng.bool()) tip(rng) else estimateAddSub(rng)
-            2 -> if (rng.bool()) estimateMul(rng) else estimateDiv(rng)
+            1, 2 -> if (rng.bool()) tip(rng) else estimateAddSub(rng)
+            3, 4 -> if (rng.bool()) estimateMul(rng) else estimateDiv(rng)
             else -> rng.pick(
                 listOf(
                     { tip(rng) },
@@ -635,25 +709,22 @@ object Generators {
         )
     }
 
-    private fun advanced(tier: Int, rng: Rng): Problem {
+    private fun squaringCubes(tier: Int, rng: Rng): Problem {
         val problem = when (tier) {
-            1 -> if (rng.bool()) closeTogether(rng) else square3Near(rng)
-            2 -> mul3x2Easy(rng)
-            3, 4 -> if (rng.bool()) mul3x2General(rng) else square3Any(rng)
-            else -> mul3x3(rng)
+            1, 2 -> square2(rng)
+            3, 4 -> square3Near(rng)
+            5, 6 -> square3Any(rng)
+            else -> cube2(rng)
         }
         return problem.copy(sourceTier = tier)
     }
 
-    private fun closeTogether(rng: Rng): Problem {
-        val base = 100
-        val aOff = rng.int(-9..9).let { if (it == 0) 4 else it }
-        val bOff = rng.int(-9..9).let { if (it == 0) -3 else it }
-        val a = base + aOff
-        val b = base + bOff
-        val product = a * b
-        val hint = "Close-together: $base × ($base + $aOff + $bOff) + ($aOff)×($bOff) = ${Format.groupedInt(product)}"
-        return exactInt(CategoryId.ADVANCED_MUL, "$a × $b", product.toLong(), hint, "close_together")
+    private fun cube2(rng: Rng): Problem {
+        val n = rng.int(11..25)
+        val square = n * n
+        val cube = square * n
+        val hint = "Square first: $n² = ${Format.groupedInt(square)}, then × $n = ${Format.groupedInt(cube)}"
+        return exactInt(CategoryId.ADVANCED_MUL, "$n³", cube.toLong(), hint, "cube_2digit")
     }
 
     private fun square3Near(rng: Rng): Problem {
@@ -665,39 +736,13 @@ object Generators {
         return exactInt(CategoryId.ADVANCED_MUL, "$n²", square.toLong(), hint, "square_3digit")
     }
 
-    private fun mul3x2Easy(rng: Rng): Problem {
-        val two = rng.pick(factorable + listOf(11, 19, 21, 22, 31, 41, 51, 61, 69, 71, 79, 81, 89, 91, 99))
-        val three = if (rng.chance(0.4)) {
-            rng.pick(listOf(108, 112, 125, 144, 150, 175, 216, 225, 240, 250, 288, 320, 360, 375, 404, 450))
-        } else {
-            rng.int(112..876)
-        }
-        val product = three * two
-        val hint = if (two in factorable) {
-            val (f, g) = factorPair(two)
-            "Factor $two = $f × $g: $three × $f × $g = ${Format.groupedInt(product)}"
-        } else if (two % 10 >= 8 || two >= 96) {
-            val up = if (two >= 96) 100 else ((two + 9) / 10) * 10
-            "Round $two up to $up: $three × $up − $three × ${up - two} = ${Format.groupedInt(product)}"
-        } else {
-            "Split $two: $three × ${(two / 10) * 10} + $three × ${two % 10} = ${Format.groupedInt(product)}"
-        }
-        return exactInt(
-            CategoryId.ADVANCED_MUL,
-            "${Format.groupedInt(three)} × $two",
-            product.toLong(),
-            hint,
-            "mul_3x2",
-        )
-    }
-
     private fun mul3x2General(rng: Rng): Problem {
         val three = rng.int(112..876)
         val two = rng.int(13..89)
         val product = three * two
         val hint = "Left to right: $three × ${(two / 10) * 10} + $three × ${two % 10} = ${Format.groupedInt(product)}"
         return exactInt(
-            CategoryId.ADVANCED_MUL,
+            CategoryId.INTERMEDIATE_MUL,
             "${Format.groupedInt(three)} × $two",
             product.toLong(),
             hint,
@@ -718,39 +763,11 @@ object Generators {
         return exactInt(CategoryId.ADVANCED_MUL, "$n²", square.toLong(), hint, "square_3digit")
     }
 
-    private fun mul3x3(rng: Rng): Problem {
-        val near = rng.chance(0.4)
-        val a: Int
-        val b: Int
-        if (near) {
-            val base = rng.pick(listOf(100, 200, 500))
-            a = base + rng.int(-12..12).let { if (it == 0) 6 else it }
-            b = base + rng.int(-12..12).let { if (it == 0) -4 else it }
-        } else {
-            a = rng.int(112..876)
-            b = rng.int(112..876)
-        }
-        val product = a * b
-        val hint = if (near) {
-            val base = listOf(100, 200, 500).minBy { abs(a - it) + abs(b - it) }
-            "Close-together around $base, or split left to right → ${Format.groupedInt(product)}"
-        } else {
-            "Split left to right: hundreds, then the 2×2 cross terms → ${Format.groupedInt(product)}"
-        }
-        return exactInt(
-            CategoryId.ADVANCED_MUL,
-            "${Format.groupedInt(a)} × ${Format.groupedInt(b)}",
-            product.toLong(),
-            hint,
-            "mul_3x3",
-        )
-    }
-
     private fun conversions(tier: Int, rng: Rng): Problem {
         val tol = Catalog.tier(CategoryId.CONVERSIONS, tier).tolerancePercent ?: 3.0
         val problem = when (tier) {
-            1 -> if (rng.bool()) inchesCm(rng) else feetMeters(rng)
-            2 -> if (rng.bool()) feetInches(rng) else squareFeet(rng)
+            1, 2 -> if (rng.bool()) inchesCm(rng) else feetMeters(rng)
+            3, 4 -> if (rng.bool()) feetInches(rng) else squareFeet(rng)
             else -> rng.pick(
                 listOf(
                     { inchesCm(rng) },
@@ -966,7 +983,12 @@ object Generators {
     ): Problem {
         val sources = Catalog.playableCategories()
         val source = rng.pick(sources)
-        val maxTier = (unlocked[source] ?: 1).coerceIn(1, 5)
+        val mixCap = when (tier) {
+            1, 2 -> 2
+            3, 4 -> 4
+            else -> Catalog.maxTier(source)
+        }
+        val maxTier = minOf(unlocked[source] ?: 1, mixCap).coerceIn(1, Catalog.maxTier(source))
         val weights = (1..maxTier).flatMap { t -> List(t) { t } }
         val sourceTier = rng.pick(weights)
         val generated = generate(source, sourceTier, random, unlocked)

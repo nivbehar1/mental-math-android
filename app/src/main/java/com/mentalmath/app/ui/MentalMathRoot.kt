@@ -95,6 +95,10 @@ fun MentalMathRoot(viewModel: MentalMathViewModel) {
                                 haptic()
                                 viewModel.practiceWeakness(it)
                             },
+                            onResetProgress = {
+                                haptic()
+                                viewModel.resetProgress()
+                            },
                         )
                     }
                     composable(Routes.LOBBY) {

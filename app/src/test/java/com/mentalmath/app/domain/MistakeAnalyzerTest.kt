@@ -84,7 +84,7 @@ class MistakeAnalyzerTest {
     ) = MistakeEvent(
         categoryId = CategoryId.MULTIPLY_SQUARE,
         sourceCategoryId = CategoryId.MULTIPLY_SQUARE,
-        tier = 4,
+        tier = 1,
         skillTag = skill,
         failureType = failure,
         errorPattern = pattern,

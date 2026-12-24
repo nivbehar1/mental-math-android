@@ -51,10 +51,13 @@ class WildCardTest {
 
     @Test
     fun wildCardTimeComesFromItsOwnLadder() {
-        assertEquals(14, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 1))
-        assertEquals(11, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 2))
-        assertEquals(8, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 3))
-        assertEquals(6, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 4))
-        assertEquals(4, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 5))
+        assertEquals(16, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 1))
+        assertEquals(12, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 2))
+        assertEquals(16, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 3))
+        assertEquals(12, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 4))
+        assertEquals(16, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 5))
+        assertEquals(12, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 6))
+        assertEquals(9, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 7))
+        assertEquals(6, ProblemFactory.timeSeconds(CategoryId.WILD_CARD, 8))
     }
 }
