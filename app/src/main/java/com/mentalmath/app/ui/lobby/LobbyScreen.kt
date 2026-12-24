@@ -94,16 +94,27 @@ fun LobbyScreen(
                             LadderAxis.SPEED -> "Unlock steps up speed"
                         }
                         Text(
-                            "$axis  ·  ${tier.timeSeconds}s / problem" +
+                            "$axis  ·  ${tier.timeSeconds} seconds / problem" +
                                 (tier.tolerancePercent?.let { "  ·  ±${it.toInt()}%" } ?: ""),
                             style = Type.label,
+                        )
+                        val unlockLabel = when {
+                            !unlocked -> "0 / ${spec.streakToUnlock}"
+                            tier.index < progress.unlockedTier -> "${spec.streakToUnlock} / ${spec.streakToUnlock}"
+                            tier.index == progress.unlockedTier && progress.unlockedTier < spec.maxTier ->
+                                "${progress.frontierBestStreak.coerceAtMost(spec.streakToUnlock)} / ${spec.streakToUnlock}"
+                            else -> "Max tier"
+                        }
+                        Text(
+                            unlockLabel,
+                            style = Type.label.copy(color = if (unlocked) Cobalt else InkMuted),
                         )
                         if (!unlocked) {
                             Text(
                                 "Reach a ${spec.streakToUnlock}-streak on Tier ${tier.index - 1} to unlock",
                                 style = Type.label.copy(color = Cobalt),
                             )
-                        } else if (tier.index == progress.unlockedTier && progress.unlockedTier < 5) {
+                        } else if (tier.index == progress.unlockedTier && progress.unlockedTier < spec.maxTier) {
                             Spacer(Modifier.height(8.dp))
                             UnlockMeterBar(meter, caption = "Best streak toward unlock")
                         } else if (tier.index < progress.unlockedTier) {

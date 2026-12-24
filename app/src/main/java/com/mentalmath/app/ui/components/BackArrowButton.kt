@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.mentalmath.app.ui.theme.Cobalt
 import com.mentalmath.app.ui.theme.LocalMissFlash
+import com.mentalmath.app.ui.theme.LocalTiltShadowDelta
 import com.mentalmath.app.ui.theme.PrimaryButtonBlue
 import com.mentalmath.app.ui.theme.flashAccent
 
@@ -26,6 +27,7 @@ fun BackArrowButton(
     modifier: Modifier = Modifier,
 ) {
     val flash = LocalMissFlash.current
+    val tilt = LocalTiltShadowDelta.current
     val arrow = flashAccent(flash, PrimaryButtonBlue)
     val shadow = flashAccent(flash, Cobalt)
     Box(
@@ -45,7 +47,10 @@ fun BackArrowButton(
                 cap = StrokeCap.Square,
                 join = StrokeJoin.Miter,
             )
-            val shadowOffset = Offset(2.5.dp.toPx(), 2.5.dp.toPx())
+            val shadowOffset = Offset(
+                (2.5f + tilt.dxDp).dp.toPx(),
+                (2.5f + tilt.dyDp).dp.toPx(),
+            )
             fun arrowPath(shift: Offset) = androidx.compose.ui.graphics.Path().apply {
                 moveTo(size.width * 0.62f + shift.x, size.height * 0.18f + shift.y)
                 lineTo(size.width * 0.28f + shift.x, size.height * 0.50f + shift.y)

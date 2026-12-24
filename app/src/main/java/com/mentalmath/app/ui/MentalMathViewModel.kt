@@ -90,6 +90,7 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
 
     init {
         viewModelScope.launch {
+            store.migrateIfNeeded()
             store.progress.collect { progress ->
                 _state.update { current ->
                     val selected = current.selectedTier.toMutableMap()
@@ -198,6 +199,19 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
     fun toggleHaptics() {
         viewModelScope.launch {
             store.save(ProgressRules.withHaptics(_state.value.progress, !_state.value.progress.hapticsEnabled))
+        }
+    }
+
+    fun resetProgress() {
+        viewModelScope.launch {
+            val reset = ProgressRules.resetProgress(_state.value.progress)
+            store.resetProgress(reset)
+            _state.update {
+                it.copy(
+                    progress = reset,
+                    selectedTier = CategoryId.entries.associateWith { 1 },
+                )
+            }
         }
     }
 

@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.mentalmath.app.ui.theme.Cobalt
 import com.mentalmath.app.ui.theme.Hairline
 import com.mentalmath.app.ui.theme.LocalMissFlash
+import com.mentalmath.app.ui.theme.LocalTiltShadowDelta
 import com.mentalmath.app.ui.theme.PaperWhite
 import com.mentalmath.app.ui.theme.PrimaryButtonBlue
 import com.mentalmath.app.ui.theme.flashAccent
@@ -30,13 +31,16 @@ fun PaperCard(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val flash = LocalMissFlash.current
+    val tilt = LocalTiltShadowDelta.current
     val accent = flashAccent(flash, Cobalt)
     val border = flashAccent(flash, Hairline)
+    val shadowX = shadow + tilt.dxDp.dp
+    val shadowY = shadow + tilt.dyDp.dp
     Box(modifier = modifier.padding(end = shadow, bottom = shadow)) {
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .offset(x = shadow, y = shadow)
+                .offset(x = shadowX, y = shadowY)
                 .background(accent, RectangleShape),
         )
         val clickMod = if (onClick != null) {
@@ -67,14 +71,17 @@ fun PaperButton(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val flash = LocalMissFlash.current
+    val tilt = LocalTiltShadowDelta.current
     val shadowBlue = flashAccent(flash, Cobalt)
     val fillBlue = flashAccent(flash, PrimaryButtonBlue)
     val shadow = 5.dp
+    val shadowX = shadow + tilt.dxDp.dp
+    val shadowY = shadow + tilt.dyDp.dp
     Box(modifier = modifier.padding(end = shadow, bottom = shadow)) {
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .offset(x = shadow, y = shadow)
+                .offset(x = shadowX, y = shadowY)
                 .background(if (filled) shadowBlue else shadowBlue.copy(alpha = 0.35f), RectangleShape),
         )
         Box(

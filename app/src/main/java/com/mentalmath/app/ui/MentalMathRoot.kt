@@ -18,8 +18,10 @@ import com.mentalmath.app.ui.components.DotGridBackground
 import com.mentalmath.app.ui.game.GameScreen
 import com.mentalmath.app.ui.home.HomeScreen
 import com.mentalmath.app.ui.lobby.LobbyScreen
+import com.mentalmath.app.ui.shadow.rememberTiltShadowDelta
 import com.mentalmath.app.ui.summary.SummaryScreen
 import com.mentalmath.app.ui.theme.LocalMissFlash
+import com.mentalmath.app.ui.theme.LocalTiltShadowDelta
 import com.mentalmath.app.ui.theme.MentalMathTheme
 
 private object Routes {
@@ -68,8 +70,13 @@ fun MentalMathRoot(viewModel: MentalMathViewModel) {
         viewModel.onSystemBack()
     }
 
+    val tiltShadow = rememberTiltShadowDelta()
+
     MentalMathTheme {
-        CompositionLocalProvider(LocalMissFlash provides flash) {
+        CompositionLocalProvider(
+            LocalMissFlash provides flash,
+            LocalTiltShadowDelta provides tiltShadow,
+        ) {
             DotGridBackground(pulseToken = state.pulseToken, missFlash = flash) {
                 NavHost(navController = navController, startDestination = Routes.HOME) {
                     composable(Routes.HOME) {
@@ -94,6 +101,10 @@ fun MentalMathRoot(viewModel: MentalMathViewModel) {
                             onPracticeWeakness = {
                                 haptic()
                                 viewModel.practiceWeakness(it)
+                            },
+                            onResetProgress = {
+                                haptic()
+                                viewModel.resetProgress()
                             },
                         )
                     }

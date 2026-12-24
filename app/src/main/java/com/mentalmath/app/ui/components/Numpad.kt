@@ -27,6 +27,7 @@ import com.mentalmath.app.ui.theme.Cobalt
 import com.mentalmath.app.ui.theme.Hairline
 import com.mentalmath.app.ui.theme.Ink
 import com.mentalmath.app.ui.theme.LocalMissFlash
+import com.mentalmath.app.ui.theme.LocalTiltShadowDelta
 import com.mentalmath.app.ui.theme.PaperWhite
 import com.mentalmath.app.ui.theme.flashAccent
 
@@ -106,8 +107,11 @@ private fun Key(
 ) {
     val shadow = 4.dp
     val flash = LocalMissFlash.current
+    val tilt = LocalTiltShadowDelta.current
     val accent = flashAccent(flash, Cobalt)
     val border = if (filled) accent else flashAccent(flash, Hairline)
+    val shadowX = shadow + tilt.dxDp.dp
+    val shadowY = shadow + tilt.dyDp.dp
     Box(
         modifier = modifier
             .height(if (tall) 58.dp else 56.dp)
@@ -116,7 +120,7 @@ private fun Key(
         Box(
             Modifier
                 .matchParentSize()
-                .offset(shadow, shadow)
+                .offset(shadowX, shadowY)
                 .background(accent, RectangleShape),
         )
         Box(

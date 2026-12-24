@@ -14,7 +14,8 @@ class GeneratorTest {
     @Test
     fun allCategoriesAndTiersProduceValidProblems() {
         CategoryId.entries.forEach { category ->
-            (1..5).forEach { tier ->
+            Catalog.spec(category).tiers.forEach { specTier ->
+                val tier = specTier.index
                 repeat(40) { seed ->
                     val problem = ProblemFactory.next(category, tier, progress, Random(seed * 31L + tier))
                     assertTrue(problem.prompt.isNotBlank())
@@ -53,7 +54,8 @@ class GeneratorTest {
             CategoryId.ADVANCED_MUL,
         )
         exactCategories.forEach { category ->
-            (1..5).forEach { tier ->
+            Catalog.spec(category).tiers.forEach { specTier ->
+                val tier = specTier.index
                 repeat(25) { seed ->
                     val problem = ProblemFactory.next(category, tier, progress, Random(seed.toLong() + 99))
                     assertEquals(GradingMode.EXACT_INTEGER, problem.gradingMode)
@@ -68,7 +70,8 @@ class GeneratorTest {
 
     @Test
     fun subtractionNeverGoesNegative() {
-        (1..5).forEach { tier ->
+        Catalog.spec(CategoryId.ADD_SUB).tiers.forEach { specTier ->
+            val tier = specTier.index
             repeat(50) { seed ->
                 val problem = ProblemFactory.next(CategoryId.ADD_SUB, tier, progress, Random(seed + 7L))
                 if ("−" in problem.prompt) {
@@ -83,7 +86,8 @@ class GeneratorTest {
 
     @Test
     fun divisionIsExactAndNeverByZero() {
-        (1..5).forEach { tier ->
+        Catalog.spec(CategoryId.DIVISION).tiers.forEach { specTier ->
+            val tier = specTier.index
             repeat(50) { seed ->
                 val problem = ProblemFactory.next(CategoryId.DIVISION, tier, progress, Random(seed + 3L))
                 if (problem.prompt.startsWith("Divisible?")) {
@@ -100,12 +104,20 @@ class GeneratorTest {
                     assertTrue(parts[1] != 0)
                     assertEquals(0, parts[0] % parts[1])
                     assertEquals(parts[0] / parts[1], problem.exactAnswer.toInt())
-                    if (tier == 1) {
+                    if (tier in 1..2) {
                         assertTrue(parts[0] in 100..999)
-                        assertTrue(parts[1] in 2..9)
+                        assertTrue(parts[1] in 3..9)
                     }
-                    if (tier == 2) {
+                    if (tier in 3..4) {
                         assertTrue(parts[0] in 1000..9999)
+                    }
+                    if (tier in 5..6) {
+                        assertTrue(parts[0] in 100..999)
+                        assertTrue(parts[1] in 11..36)
+                    }
+                    if (tier in 7..8) {
+                        assertTrue(parts[0] in 1000..9999)
+                        assertTrue(parts[1] in 11..36)
                     }
                 }
             }
@@ -115,10 +127,15 @@ class GeneratorTest {
     @Test
     fun multiplicationPromptsMatchAnswers() {
         listOf(CategoryId.MULTIPLY_SQUARE, CategoryId.INTERMEDIATE_MUL, CategoryId.ADVANCED_MUL).forEach { category ->
-            (1..5).forEach { tier ->
+            Catalog.spec(category).tiers.forEach { specTier ->
+                val tier = specTier.index
                 repeat(20) { seed ->
                     val problem = ProblemFactory.next(category, tier, progress, Random(seed + 11L))
                     when {
+                        "³" in problem.prompt -> {
+                            val n = problem.prompt.removeSuffix("³").toInt()
+                            assertEquals((n * n * n).toDouble(), problem.exactAnswer, 0.0)
+                        }
                         "²" in problem.prompt -> {
                             val n = problem.prompt.removeSuffix("²").toInt()
                             assertEquals((n * n).toDouble(), problem.exactAnswer, 0.0)
@@ -136,7 +153,8 @@ class GeneratorTest {
     @Test
     fun generatedHintsStayOneLine() {
         CategoryId.entries.forEach { category ->
-            (1..5).forEach { tier ->
+            Catalog.spec(category).tiers.forEach { specTier ->
+                val tier = specTier.index
                 val problem = ProblemFactory.next(category, tier, progress, Random(1234))
                 assertFalse(problem.trickHint.contains('\n'))
                 assertTrue(problem.trickHint.length <= 180)

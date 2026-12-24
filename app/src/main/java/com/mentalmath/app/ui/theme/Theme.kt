@@ -10,6 +10,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.mentalmath.app.domain.TiltShadowDelta
 
 val Paper = Color(0xFFF8FAFD)
 val PaperWhite = Color(0xFFFFFFFF)
@@ -26,6 +27,7 @@ val FlashRed = Color(0xFFDC2626)
 val Success = Color(0xFF0F766E)
 
 val LocalMissFlash = compositionLocalOf { 0f }
+val LocalTiltShadowDelta = compositionLocalOf { TiltShadowDelta() }
 
 fun flashAccent(flash: Float, base: Color = Cobalt): Color =
     lerp(base, FlashRed, flash.coerceIn(0f, 1f))

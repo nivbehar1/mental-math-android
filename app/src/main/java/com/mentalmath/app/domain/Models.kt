@@ -47,7 +47,9 @@ data class CategorySpec(
     val tricks: List<Trick>,
     val streakToUnlock: Int,
     val tiers: List<TierSpec>,
-)
+) {
+    val maxTier: Int get() = tiers.size
+}
 
 data class Problem(
     val categoryId: CategoryId,

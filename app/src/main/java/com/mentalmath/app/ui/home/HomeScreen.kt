@@ -1,5 +1,6 @@
 package com.mentalmath.app.ui.home
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -37,7 +44,9 @@ fun HomeScreen(
     onToggleHaptics: () -> Unit,
     onToggleCoach: () -> Unit,
     onPracticeWeakness: (CategoryId) -> Unit,
+    onResetProgress: () -> Unit,
 ) {
+    var confirmReset by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -96,6 +105,7 @@ fun HomeScreen(
                             title = spec.shortTitle,
                             highScore = progress.highScore,
                             unlocked = progress.unlockedTier,
+                            maxTier = spec.maxTier,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxSize(),
@@ -106,6 +116,37 @@ fun HomeScreen(
                 }
             }
         }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Reset Progress",
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .clickable { confirmReset = true }
+                .padding(vertical = 4.dp),
+            style = Type.label.copy(color = InkMuted),
+        )
+    }
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text("Reset progress?") },
+            text = { Text("This clears tier unlocks, unlock streaks, and high scores. Sound and haptics stay as they are.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmReset = false
+                        onResetProgress()
+                    },
+                ) {
+                    Text("Reset")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReset = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }
 
@@ -149,6 +190,7 @@ private fun CategoryTile(
     title: String,
     highScore: Int,
     unlocked: Int,
+    maxTier: Int,
     modifier: Modifier,
     fill: Boolean,
     onClick: () -> Unit,
@@ -165,9 +207,9 @@ private fun CategoryTile(
                 Text(title, style = Type.title.copy(fontSize = 16.sp))
                 Text("High  $highScore", style = Type.label.copy(color = InkMuted))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                repeat(5) { index ->
-                    Box(modifier = Modifier.size(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(maxTier) { index ->
+                    Box(modifier = Modifier.size(6.dp)) {
                         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                             drawRect(if (index < unlocked) Cobalt else Ink.copy(alpha = 0.16f))
                         }

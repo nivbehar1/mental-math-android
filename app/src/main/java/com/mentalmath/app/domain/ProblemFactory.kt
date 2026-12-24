@@ -9,7 +9,8 @@ object ProblemFactory {
         progress: AppProgress,
         random: Random = Random.Default,
     ): Problem {
-        require(tier in 1..5) { "tier must be 1..5" }
+        val maxTier = Catalog.maxTier(categoryId)
+        require(tier in 1..maxTier) { "tier must be 1..$maxTier" }
         val unlocked = CategoryId.entries.associateWith { progress.progress(it).unlockedTier }
         return Generators.generate(categoryId, tier, random, unlocked)
     }
