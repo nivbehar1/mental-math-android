@@ -52,11 +52,14 @@ data class GameState(
     val problem: Problem,
     val input: String = "",
     val streak: Int = 0,
+    val tierStreak: Int = 0,
     val remainingMs: Long,
     val totalMs: Long,
     val pulseToken: Int = 0,
     val unlockedDuringRun: Int? = null,
     val showUnlockBanner: Boolean = false,
+    val unlockBannerTier: Int? = null,
+    val unlockBannerToken: Int = 0,
     val inputLocked: Boolean = false,
 )
 
@@ -82,6 +85,7 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
 
     private var timerJob: Job? = null
     private var flashJob: Job? = null
+    private var bannerJob: Job? = null
     private val random = Random.Default
 
     init {
@@ -125,6 +129,7 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
     fun goHome() {
         stopTimer()
         flashJob?.cancel()
+        bannerJob?.cancel()
         _state.update {
             it.copy(
                 screen = Screen.Home,
@@ -210,6 +215,7 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
     fun backFromGame() {
         stopTimer()
         flashJob?.cancel()
+        bannerJob?.cancel()
         val game = _state.value.screen as? Screen.Game ?: return goHome()
         _state.update { it.copy(screen = Screen.Lobby(game.categoryId), game = null, missFlash = 0f) }
     }
@@ -249,28 +255,43 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
         val grade = Grading.grade(game.problem, game.input)
         if (grade.correct) {
             tones.playCorrect(ui.progress.soundEnabled)
-            val nextStreak = game.streak + 1
-            val unlock = ProgressRules.applyCorrectAnswer(ui.progress, screen.categoryId, screen.tier, nextStreak)
-            if (unlock.progress != ui.progress) {
-                viewModelScope.launch { store.save(unlock.progress) }
+            val advance = ProgressRules.advanceLiveRun(
+                progress = ui.progress,
+                categoryId = screen.categoryId,
+                activeTier = screen.tier,
+                runStreak = game.streak,
+                tierStreak = game.tierStreak,
+            )
+            if (advance.progress != ui.progress) {
+                viewModelScope.launch { store.save(advance.progress) }
             }
-            val problem = ProblemFactory.next(screen.categoryId, screen.tier, unlock.progress, random)
-            val total = ProblemFactory.timeSeconds(screen.categoryId, screen.tier) * 1000L
+            val activeTier = advance.activeTier
+            val problem = ProblemFactory.next(screen.categoryId, activeTier, advance.progress, random)
+            val total = ProblemFactory.timeSeconds(screen.categoryId, activeTier) * 1000L
             val pulse = ui.pulseToken + 1
+            val bannerToken = if (advance.unlockedNextTier) game.unlockBannerToken + 1 else game.unlockBannerToken
             _state.update {
                 it.copy(
-                    progress = unlock.progress,
+                    screen = Screen.Game(screen.categoryId, activeTier),
+                    progress = advance.progress,
+                    selectedTier = it.selectedTier + (screen.categoryId to activeTier),
                     pulseToken = pulse,
                     game = GameState(
                         problem = problem,
-                        streak = nextStreak,
+                        streak = advance.runStreak,
+                        tierStreak = advance.tierStreak,
                         remainingMs = total,
                         totalMs = total,
                         pulseToken = pulse,
-                        unlockedDuringRun = unlock.nextTier ?: game.unlockedDuringRun,
-                        showUnlockBanner = unlock.unlockedNextTier || game.showUnlockBanner,
+                        unlockedDuringRun = advance.nextTier ?: game.unlockedDuringRun,
+                        showUnlockBanner = advance.unlockedNextTier,
+                        unlockBannerTier = if (advance.unlockedNextTier) advance.nextTier else null,
+                        unlockBannerToken = bannerToken,
                     ),
                 )
+            }
+            if (advance.unlockedNextTier) {
+                scheduleBannerDismiss(bannerToken)
             }
             startTimer()
         } else {
@@ -284,6 +305,7 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
         val problem = ProblemFactory.next(categoryId, tier, progress, random)
         val total = ProblemFactory.timeSeconds(categoryId, tier) * 1000L
         flashJob?.cancel()
+        bannerJob?.cancel()
         _state.update {
             it.copy(
                 screen = Screen.Game(categoryId, tier),
@@ -356,12 +378,12 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
         val game = ui.game ?: return
         val transition = ProgressRules.applyRun(
             ui.progress,
-            RunRecord(screen.categoryId, screen.tier, game.streak),
+            RunRecord(screen.categoryId, screen.tier, game.streak, game.tierStreak),
         )
         viewModelScope.launch { store.save(transition.progress) }
         val unlocked = transition.unlockedNextTier || game.unlockedDuringRun != null
         val nextTier = transition.nextTier ?: game.unlockedDuringRun
-        val meter = ProgressRules.meter(transition.progress, screen.categoryId, screen.tier, game.streak)
+        val meter = ProgressRules.meter(transition.progress, screen.categoryId, screen.tier, game.tierStreak)
         _state.update {
             it.copy(
                 progress = transition.progress,
@@ -384,6 +406,18 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    private fun scheduleBannerDismiss(token: Int) {
+        bannerJob?.cancel()
+        bannerJob = viewModelScope.launch {
+            delay(2200)
+            _state.update { current ->
+                val game = current.game ?: return@update current
+                if (game.unlockBannerToken != token) current
+                else current.copy(game = game.copy(showUnlockBanner = false))
+            }
+        }
+    }
+
     private fun stopTimer() {
         timerJob?.cancel()
         timerJob = null
@@ -392,6 +426,7 @@ class MentalMathViewModel(application: Application) : AndroidViewModel(applicati
     override fun onCleared() {
         stopTimer()
         flashJob?.cancel()
+        bannerJob?.cancel()
         tones.release()
         super.onCleared()
     }

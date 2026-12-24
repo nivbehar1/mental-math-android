@@ -26,6 +26,7 @@ import com.mentalmath.app.domain.CategoryId
 import com.mentalmath.app.domain.Grading
 import com.mentalmath.app.domain.UnlockMeter
 import com.mentalmath.app.ui.GameState
+import com.mentalmath.app.ui.components.BackArrowButton
 import com.mentalmath.app.ui.components.Numpad
 import com.mentalmath.app.ui.components.PaperCard
 import com.mentalmath.app.ui.components.UnlockMeterBar
@@ -63,9 +64,7 @@ fun GameScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PaperCard(onClick = onBack, shadow = 4.dp) {
-                Text("←", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), fontSize = 18.sp)
-            }
+            BackArrowButton(onClick = onBack)
             Column(Modifier.weight(1f)) {
                 Box(
                     modifier = Modifier
@@ -93,11 +92,11 @@ fun GameScreen(
         }
         Spacer(Modifier.height(8.dp))
         UnlockMeterBar(meter)
-        if (game.showUnlockBanner && game.unlockedDuringRun != null) {
+        if (game.showUnlockBanner && game.unlockBannerTier != null) {
             Spacer(Modifier.height(8.dp))
             PaperCard(Modifier.fillMaxWidth()) {
                 Text(
-                    "Tier ${game.unlockedDuringRun} Unlocked!",
+                    "Tier ${game.unlockBannerTier} Unlocked — Stepping up!",
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     color = accent,
                     fontWeight = FontWeight.Bold,

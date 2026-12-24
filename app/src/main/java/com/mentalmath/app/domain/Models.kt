@@ -89,6 +89,7 @@ data class RunRecord(
     val categoryId: CategoryId,
     val tier: Int,
     val streak: Int,
+    val tierStreak: Int = streak,
 )
 
 data class ProgressTransition(

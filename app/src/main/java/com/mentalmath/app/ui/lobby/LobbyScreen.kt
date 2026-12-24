@@ -23,6 +23,7 @@ import com.mentalmath.app.domain.CategoryId
 import com.mentalmath.app.domain.LadderAxis
 import com.mentalmath.app.domain.ProgressRules
 import com.mentalmath.app.ui.UiState
+import com.mentalmath.app.ui.components.BackArrowButton
 import com.mentalmath.app.ui.components.PaperCard
 import com.mentalmath.app.ui.components.UnlockMeterBar
 import com.mentalmath.app.ui.theme.Cobalt
@@ -48,9 +49,7 @@ fun LobbyScreen(
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PaperCard(onClick = onBack, shadow = 4.dp) {
-                Text("←", modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = Ink, fontSize = 18.sp)
-            }
+            BackArrowButton(onClick = onBack)
             Spacer(Modifier.padding(6.dp))
             Column {
                 Text(spec.symbol, color = Cobalt, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

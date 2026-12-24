@@ -18,6 +18,7 @@ import com.mentalmath.app.ui.theme.Cobalt
 import com.mentalmath.app.ui.theme.Hairline
 import com.mentalmath.app.ui.theme.LocalMissFlash
 import com.mentalmath.app.ui.theme.PaperWhite
+import com.mentalmath.app.ui.theme.PrimaryButtonBlue
 import com.mentalmath.app.ui.theme.flashAccent
 
 @Composable
@@ -66,20 +67,21 @@ fun PaperButton(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val flash = LocalMissFlash.current
-    val accent = flashAccent(flash, Cobalt)
+    val shadowBlue = flashAccent(flash, Cobalt)
+    val fillBlue = flashAccent(flash, PrimaryButtonBlue)
     val shadow = 5.dp
     Box(modifier = modifier.padding(end = shadow, bottom = shadow)) {
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .offset(x = shadow, y = shadow)
-                .background(if (filled) accent else accent.copy(alpha = 0.35f), RectangleShape),
+                .background(if (filled) shadowBlue else shadowBlue.copy(alpha = 0.35f), RectangleShape),
         )
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(if (filled) accent else PaperWhite, RectangleShape)
-                .border(1.dp, accent, RectangleShape)
+                .background(if (filled) fillBlue else PaperWhite, RectangleShape)
+                .border(1.dp, if (filled) fillBlue else shadowBlue, RectangleShape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.sp
 val Paper = Color(0xFFF8FAFD)
 val PaperWhite = Color(0xFFFFFFFF)
 val Cobalt = Color(0xFF1D4ED8)
+val AccentBlueLight = Color(0xFF3B82F6)
+val PrimaryButtonBlue = AccentBlueLight
 val CobaltDeep = Color(0xFF1E3A8A)
 val Ink = Color(0xFF0F172A)
 val InkMuted = Color(0xFF475569)

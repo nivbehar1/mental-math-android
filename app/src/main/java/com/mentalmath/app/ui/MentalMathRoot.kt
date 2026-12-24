@@ -133,18 +133,8 @@ fun MentalMathRoot(viewModel: MentalMathViewModel) {
                                 state.progress,
                                 screen.categoryId,
                                 screen.tier,
-                                game.streak,
-                            ).let { raw ->
-                                if (game.showUnlockBanner) {
-                                    raw.copy(
-                                        fraction = 1f,
-                                        label = "${raw.target} / ${raw.target}",
-                                        trackingUnlock = true,
-                                    )
-                                } else {
-                                    raw
-                                }
-                            }
+                                game.tierStreak,
+                            )
                             GameScreen(
                                 categoryId = screen.categoryId,
                                 tier = screen.tier,
