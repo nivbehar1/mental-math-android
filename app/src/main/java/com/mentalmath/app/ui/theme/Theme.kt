@@ -4,13 +4,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.mentalmath.app.domain.TiltShadowDelta
+import com.mentalmath.app.ui.shadow.TiltShadowState
 
 val Paper = Color(0xFFF8FAFD)
 val PaperWhite = Color(0xFFFFFFFF)
@@ -27,7 +28,11 @@ val FlashRed = Color(0xFFDC2626)
 val Success = Color(0xFF0F766E)
 
 val LocalMissFlash = compositionLocalOf { 0f }
-val LocalTiltShadowDelta = compositionLocalOf { TiltShadowDelta() }
+
+private val EmptyTiltShadowState = TiltShadowState()
+
+/** Stable holder. Read [TiltShadowState.delta] only in layout or draw. */
+val LocalTiltShadowDelta = staticCompositionLocalOf { EmptyTiltShadowState }
 
 fun flashAccent(flash: Float, base: Color = Cobalt): Color =
     lerp(base, FlashRed, flash.coerceIn(0f, 1f))

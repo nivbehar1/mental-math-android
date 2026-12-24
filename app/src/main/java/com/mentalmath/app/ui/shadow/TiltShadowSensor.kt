@@ -7,7 +7,9 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.mentalmath.app.domain.TiltShadowDelta
+import com.mentalmath.app.domain.TiltShadowPublishGate
 import com.mentalmath.app.domain.TiltShadowTracker
 
 class TiltShadowSensor(
@@ -16,6 +18,7 @@ class TiltShadowSensor(
 ) : SensorEventListener {
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     private val tracker = TiltShadowTracker()
+    private val gate = TiltShadowPublishGate()
     private val rotationMatrix = FloatArray(9)
     private val gravity = FloatArray(3)
     private val handler = Handler(Looper.getMainLooper())
@@ -25,12 +28,13 @@ class TiltShadowSensor(
     fun start() {
         if (listening) return
         tracker.reset()
+        gate.reset(SystemClock.uptimeMillis())
         onDelta(TiltShadowDelta())
         val manager = sensorManager ?: return
         val sensor = pickSensor(manager) ?: return
         activeSensor = sensor
         listening = try {
-            manager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME, handler)
+            manager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI, handler)
         } catch (_: Throwable) {
             false
         }
@@ -40,6 +44,7 @@ class TiltShadowSensor(
     fun stop() {
         if (!listening) {
             tracker.reset()
+            gate.reset(SystemClock.uptimeMillis())
             onDelta(TiltShadowDelta())
             return
         }
@@ -50,6 +55,7 @@ class TiltShadowSensor(
         listening = false
         activeSensor = null
         tracker.reset()
+        gate.reset(SystemClock.uptimeMillis())
         onDelta(TiltShadowDelta())
     }
 
@@ -69,9 +75,11 @@ class TiltShadowSensor(
                 }
                 else -> return
             }
-            onDelta(delta)
+            val published = gate.accept(delta, SystemClock.uptimeMillis()) ?: return
+            onDelta(published)
         } catch (_: Throwable) {
-            onDelta(TiltShadowDelta())
+            val published = gate.accept(TiltShadowDelta(), SystemClock.uptimeMillis(), force = true)
+            if (published != null) onDelta(published)
         }
     }
 

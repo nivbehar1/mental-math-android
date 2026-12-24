@@ -27,7 +27,7 @@ fun BackArrowButton(
     modifier: Modifier = Modifier,
 ) {
     val flash = LocalMissFlash.current
-    val tilt = LocalTiltShadowDelta.current
+    val tiltShadow = LocalTiltShadowDelta.current
     val arrow = flashAccent(flash, PrimaryButtonBlue)
     val shadow = flashAccent(flash, Cobalt)
     Box(
@@ -42,6 +42,7 @@ fun BackArrowButton(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.size(28.dp)) {
+            val tilt = tiltShadow.delta.value
             val stroke = Stroke(
                 width = 3.4.dp.toPx(),
                 cap = StrokeCap.Square,

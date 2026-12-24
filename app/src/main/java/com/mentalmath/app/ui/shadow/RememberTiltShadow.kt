@@ -2,25 +2,21 @@ package com.mentalmath.app.ui.shadow
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.mentalmath.app.domain.TiltShadowDelta
 
 @Composable
-fun rememberTiltShadowDelta(): TiltShadowDelta {
+fun rememberTiltShadowState(): TiltShadowState {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var delta by remember { mutableStateOf(TiltShadowDelta()) }
+    val shadowState = remember { TiltShadowState() }
 
-    DisposableEffect(lifecycleOwner, context) {
+    DisposableEffect(lifecycleOwner, context, shadowState) {
         val sensor = TiltShadowSensor(context.applicationContext) { next ->
-            delta = next
+            shadowState.publish(next)
         }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -39,5 +35,5 @@ fun rememberTiltShadowDelta(): TiltShadowDelta {
         }
     }
 
-    return delta
+    return shadowState
 }

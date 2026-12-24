@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -107,11 +107,9 @@ private fun Key(
 ) {
     val shadow = 4.dp
     val flash = LocalMissFlash.current
-    val tilt = LocalTiltShadowDelta.current
+    val tiltShadow = LocalTiltShadowDelta.current
     val accent = flashAccent(flash, Cobalt)
     val border = if (filled) accent else flashAccent(flash, Hairline)
-    val shadowX = shadow + tilt.dxDp.dp
-    val shadowY = shadow + tilt.dyDp.dp
     Box(
         modifier = modifier
             .height(if (tall) 58.dp else 56.dp)
@@ -120,7 +118,11 @@ private fun Key(
         Box(
             Modifier
                 .matchParentSize()
-                .offset(shadowX, shadowY)
+                .graphicsLayer {
+                    val tilt = tiltShadow.delta.value
+                    translationX = (shadow + tilt.dxDp.dp).toPx()
+                    translationY = (shadow + tilt.dyDp.dp).toPx()
+                }
                 .background(accent, RectangleShape),
         )
         Box(

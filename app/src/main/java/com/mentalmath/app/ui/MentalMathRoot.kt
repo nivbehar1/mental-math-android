@@ -18,7 +18,7 @@ import com.mentalmath.app.ui.components.DotGridBackground
 import com.mentalmath.app.ui.game.GameScreen
 import com.mentalmath.app.ui.home.HomeScreen
 import com.mentalmath.app.ui.lobby.LobbyScreen
-import com.mentalmath.app.ui.shadow.rememberTiltShadowDelta
+import com.mentalmath.app.ui.shadow.rememberTiltShadowState
 import com.mentalmath.app.ui.summary.SummaryScreen
 import com.mentalmath.app.ui.theme.LocalMissFlash
 import com.mentalmath.app.ui.theme.LocalTiltShadowDelta
@@ -70,7 +70,7 @@ fun MentalMathRoot(viewModel: MentalMathViewModel) {
         viewModel.onSystemBack()
     }
 
-    val tiltShadow = rememberTiltShadowDelta()
+    val tiltShadow = rememberTiltShadowState()
 
     MentalMathTheme {
         CompositionLocalProvider(
