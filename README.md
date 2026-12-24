@@ -1,12 +1,15 @@
 # Mental Math
 
-Native Android practice app for *Secrets of Mental Math* (Benjamin & Shermer), plus Imperial ↔ Metric conversions and a Wild Card mix.
+Native Android practice app based on *Secrets of Mental Math* (Benjamin & Shermer). Drill mental arithmetic, Imperial ↔ Metric conversions, and a Wild Card mix with survival streaks, unlockable tiers, and a Weakness Coach.
 
-## Play
+## Install on a Pixel
 
-Survival streak: answer until a miss or timeout. Explicit **Submit** on the in-app numpad. Tap an unlocked tier to start. The live `y / x` meter tracks progress toward the next unlock. Hitting the threshold unlocks the next tier and continues the same run on that new tier. Each unlock steps up either problem complexity or time-per-problem. Recurring mistakes surface on the home-screen Weakness Coach.
+Download the latest APK from [Releases](https://github.com/nivbehar1/mental-math-android/releases/latest).
 
-## Build
+1. Open that Releases page on your Pixel and tap `mental-math-latest.apk` (or `mental-math-v1.2.apk`).
+2. Allow installs from the browser if prompted, then open the downloaded APK and tap **Install**.
+
+## Build and test
 
 Requires JDK 17+ and Android SDK 35.
 
@@ -16,27 +19,3 @@ Requires JDK 17+ and Android SDK 35.
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
-
-Sideload onto a Pixel with:
-
-```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-## Sound
-
-Keypad tones live in `app/src/main/res/raw/`:
-
-- `digit_tap.wav`
-- `backspace.wav`
-- `submit.wav`
-- `correct.wav`
-- `miss.wav`
-
-Replace those files with recorded clips of the same names to swap in real numpad audio. Playback stays on `SoundPool`.
-
-## Architecture
-
-- `domain/` — problem generators, difficulty ladders, tolerance grading, trick walkthroughs, Wild Card mixer, unlock rules, mistake-pattern analyzer
-- `data/` — DataStore persistence for high scores, unlocked tiers, frontier streaks, mistake log, sound, and haptics
-- `ui/` — Jetpack Compose screens
