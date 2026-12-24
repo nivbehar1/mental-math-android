@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mentalmath.app.ui.theme.Cobalt
 import com.mentalmath.app.ui.theme.LocalMissFlash
@@ -33,6 +35,7 @@ fun BackArrowButton(
     Box(
         modifier = modifier
             .size(48.dp)
+            .semantics { contentDescription = "Back" }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
