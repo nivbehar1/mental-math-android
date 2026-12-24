@@ -31,7 +31,9 @@ class ProgressStore(private val context: Context) {
         context.progressDataStore.edit { prefs ->
             val storedVersion = prefs[LADDER_VERSION]
             if (!ProgressMigration.needsReset(storedVersion)) {
-                prefs[LADDER_VERSION] = ProgressMigration.LADDER_VERSION
+                if (storedVersion != ProgressMigration.LADDER_VERSION) {
+                    prefs[LADDER_VERSION] = ProgressMigration.LADDER_VERSION
+                }
                 return@edit
             }
             CategoryId.entries.forEach { id ->

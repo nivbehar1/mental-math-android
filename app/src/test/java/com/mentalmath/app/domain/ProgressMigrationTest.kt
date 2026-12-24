@@ -18,6 +18,7 @@ class ProgressMigrationTest {
         assertTrue(ProgressMigration.needsReset(null))
         assertTrue(ProgressMigration.needsReset(1))
         assertFalse(ProgressMigration.needsReset(ProgressMigration.LADDER_VERSION))
+        assertFalse(ProgressMigration.needsReset(ProgressMigration.LADDER_VERSION + 1))
 
         val migrated = ProgressMigration.migrate(1, stale)
         CategoryId.entries.forEach { id ->
