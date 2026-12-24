@@ -1,3 +1,42 @@
-# New repo
+# Mental Math
 
-This repo was created by a Cursor cloud agent.
+Native Android practice app for *Secrets of Mental Math* (Benjamin & Shermer), plus Imperial ↔ Metric conversions and a Wild Card mix.
+
+## Play
+
+Survival streak: answer until a miss or timeout. Explicit **Submit** on the in-app numpad. Reaching a tier's streak threshold unlocks the next difficulty tier. Each unlock steps up either problem complexity or time-per-problem.
+
+## Build
+
+Requires JDK 17+ and Android SDK 35.
+
+```bash
+./gradlew test
+./gradlew assembleDebug
+```
+
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+Sideload onto a Pixel with:
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Sound
+
+Keypad tones live in `app/src/main/res/raw/`:
+
+- `digit_tap.wav`
+- `backspace.wav`
+- `submit.wav`
+- `correct.wav`
+- `miss.wav`
+
+Replace those files with recorded clips of the same names to swap in real numpad audio. Playback stays on `SoundPool`.
+
+## Architecture
+
+- `domain/` — problem generators, difficulty ladders, tolerance grading, trick walkthroughs, Wild Card mixer, unlock rules
+- `data/` — DataStore persistence for high scores, unlocked tiers, sound, and haptics
+- `ui/` — Jetpack Compose screens
