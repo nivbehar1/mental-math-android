@@ -11,6 +11,13 @@
 *.apk
 *.ap_
 *.aab
+*.jks
+*.p12
+*.keystore
+!app/debug.keystore
+/signing/release.p12
+/signing/*.lineage
+*.upgrade-test.bak
 *.dex
 *.class
 bin/
