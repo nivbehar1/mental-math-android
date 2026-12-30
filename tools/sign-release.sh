@@ -48,7 +48,7 @@ find_build_tool() {
   fi
   if [[ -n "$sdk" ]]; then
     local candidate
-    candidate="$(ls -1d "$sdk"/build-tools/*/"$name" 2>/dev/null | sort | tail -n1 || true)"
+    candidate="$(ls -1d "$sdk"/build-tools/*/"$name" 2>/dev/null | sort -V | tail -n1 || true)"
     if [[ -n "$candidate" ]]; then
       echo "$candidate"
       return
@@ -186,15 +186,22 @@ cp "$ALIGNED" "$OUT"
 VERIFY_DUMP="$("$APKSIGNER" verify --verbose --print-certs --min-sdk-version "$MIN_SDK" "$OUT")"
 echo "$VERIFY_DUMP" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" \
   || { echo "Signed APK is missing a v3 signature." >&2; echo "$VERIFY_DUMP" >&2; exit 1; }
-echo "$VERIFY_DUMP" | grep -q "Signer #1 certificate SHA-256 digest: $NEW_CERT_SHA256" \
-  || { echo "Signed APK certificate does not match the release key." >&2; echo "$VERIFY_DUMP" >&2; exit 1; }
-if echo "$VERIFY_DUMP" | grep -q "$OLD_CERT_SHA256"; then
-  # The old cert is expected in the lineage, but the APK signer must be the new key.
-  SIGNER_LINE="$(echo "$VERIFY_DUMP" | awk '/Signer #1 certificate SHA-256 digest:/{print $NF; exit}')"
-  if [[ "$SIGNER_LINE" == "$OLD_CERT_SHA256" ]]; then
-    echo "Signed APK is still signed by the old public certificate." >&2
-    exit 1
-  fi
+# apksigner 35 prints "Signer #1 certificate SHA-256 digest:";
+# apksigner 37 prints "V3.0 Signer: certificate SHA-256 digest:".
+SIGNER_SHA256="$(echo "$VERIFY_DUMP" | awk '
+  /certificate SHA-256 digest:/ && $0 !~ /in lineage/ {
+    print $NF
+    exit
+  }
+')"
+if [[ "$SIGNER_SHA256" != "$NEW_CERT_SHA256" ]]; then
+  echo "Signed APK certificate does not match the release key." >&2
+  echo "$VERIFY_DUMP" >&2
+  exit 1
+fi
+if [[ "$SIGNER_SHA256" == "$OLD_CERT_SHA256" ]]; then
+  echo "Signed APK is still signed by the old public certificate." >&2
+  exit 1
 fi
 
 echo "Signed $OUT"
