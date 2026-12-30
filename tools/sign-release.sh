@@ -149,7 +149,7 @@ export NEW_KS_PASS="$NEW_PASS"
   --old-signer --ks "$OLD_KEYSTORE" --ks-pass env:OLD_KS_PASS --ks-key-alias "$OLD_ALIAS" \
   --set-installed-data true \
   --set-shared-uid false \
-  --set-permission false \
+  --set-permission true \
   --set-rollback false \
   --set-auth false \
   --new-signer --ks "$NEW_KEYSTORE" --ks-pass env:NEW_KS_PASS --ks-key-alias "$NEW_ALIAS"
@@ -167,6 +167,10 @@ echo "$LINEAGE_DUMP" | grep -q "Has rollback capability      : false" \
   || { echo "Lineage rollback capability could not be confirmed as disabled." >&2; exit 1; }
 echo "$LINEAGE_DUMP" | grep -q "Has installed data capability: true" \
   || { echo "Lineage does not keep installed app data across rotation." >&2; exit 1; }
+# The app declares a signature permission. Android refuses the in-place update
+# unless the old certificate keeps the permission capability.
+echo "$LINEAGE_DUMP" | grep -q "Has permission capability    : true" \
+  || { echo "Lineage does not keep the permission capability needed to update in place." >&2; exit 1; }
 
 "$ZIPALIGN" -p -f 4 "$UNSIGNED" "$ALIGNED"
 cp "$ALIGNED" "$OUT"

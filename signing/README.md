@@ -2,7 +2,7 @@
 
 GitHub Release APKs are signed with a private key that is not in this repository.
 
-The installed v1.3.2 app still trusts the public `app/debug.keystore` certificate. Version 1.3.3 is the rotation release: it carries an APK Signature Scheme v3 lineage from that old certificate to the new one, with rollback to the old certificate disabled. After that update, Android rejects APKs signed only with the old key.
+The installed v1.3.2 app still trusts the public `app/debug.keystore` certificate. Version 1.3.3 is the rotation release: it carries an APK Signature Scheme v3 lineage from that old certificate to the new one, with rollback to the old certificate disabled. The old certificate keeps the permission capability because the app declares a signature permission that the update must redeclare. After that update, Android rejects APKs signed only with the old key.
 
 ## Secret
 
