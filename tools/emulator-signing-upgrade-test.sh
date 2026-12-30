@@ -23,8 +23,17 @@ restore_tree() {
 trap restore_tree EXIT
 
 dump_ui() {
-  "$ADB" shell uiautomator dump /sdcard/ui.xml >/dev/null
-  "$ADB" pull /sdcard/ui.xml "$WORKDIR/ui.xml" >/dev/null
+  local i
+  for i in $(seq 1 20); do
+    "$ADB" shell rm -f /data/local/tmp/ui.xml >/dev/null 2>&1 || true
+    if "$ADB" shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1 \
+      && "$ADB" pull /data/local/tmp/ui.xml "$WORKDIR/ui.xml" >/dev/null 2>&1 \
+      && [[ -s "$WORKDIR/ui.xml" ]]; then
+      return 0
+    fi
+    sleep 1
+  done
+  fail "uiautomator dump did not produce a UI hierarchy"
 }
 
 ui_has() {
@@ -92,7 +101,7 @@ curl -fsSL -o "$OLD_APK" \
 "$ADB" install "$OLD_APK"
 pass "installed published v1.3.2"
 
-"$ADB" shell am start -n com.mentalmath.app/.MainActivity >/dev/null
+"$ADB" shell am start -W -n com.mentalmath.app/.MainActivity >/dev/null
 wait_for_text "MENTAL MATH"
 tap_text "SOUND"
 sleep 1
@@ -124,7 +133,7 @@ RELEASE_SIGNING_KEY="$SECRET" tools/sign-release.sh --mode production --in "$UNS
 "$ADB" install -r "$WORKDIR/update1.apk"
 pass "updated in place from v1.3.2 to the rotated build"
 
-"$ADB" shell am start -n com.mentalmath.app/.MainActivity >/dev/null
+"$ADB" shell am start -W -n com.mentalmath.app/.MainActivity >/dev/null
 wait_for_text "MENTAL MATH"
 dump_ui
 ui_has "MUTED" || fail "sound setting was lost after the rotation update"
@@ -150,7 +159,7 @@ RELEASE_SIGNING_KEY="$SECRET" tools/sign-release.sh --mode production --in "$UNS
 "$ADB" install -r "$WORKDIR/update2.apk"
 VERSION="$("$ADB" shell dumpsys package com.mentalmath.app | awk -F= '/versionName=/{print $2; exit}' | tr -d '\r')"
 [[ "$VERSION" == "1.3.4" ]] || fail "second update did not install, versionName='$VERSION'"
-"$ADB" shell am start -n com.mentalmath.app/.MainActivity >/dev/null
+"$ADB" shell am start -W -n com.mentalmath.app/.MainActivity >/dev/null
 wait_for_text "MUTED"
 pass "second update with the same new key installed and kept app data"
 
