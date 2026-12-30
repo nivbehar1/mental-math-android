@@ -22,6 +22,52 @@ restore_tree() {
 }
 trap restore_tree EXIT
 
+read_gradle_version() {
+  python3 - "$ROOT/app/build.gradle.kts" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+code = re.search(r"versionCode\s*=\s*(\d+)", text)
+name = re.search(r'versionName\s*=\s*"([^"]+)"', text)
+if not code or not name:
+    raise SystemExit("Could not read versionCode and versionName from app/build.gradle.kts")
+print(code.group(1))
+print(name.group(1))
+PY
+}
+
+derive_version_name() {
+  local base="$1"
+  local delta="$2"
+  python3 - "$base" "$delta" <<'PY'
+import re, sys
+base, delta = sys.argv[1], int(sys.argv[2])
+match = re.search(r"^(.*?)(\d+)$", base)
+if match:
+    print(f"{match.group(1)}{int(match.group(2)) + delta}")
+else:
+    print(f"{base}.{delta}")
+PY
+}
+
+set_gradle_version() {
+  local code="$1"
+  local name="$2"
+  python3 - "$ROOT/app/build.gradle.kts" "$code" "$name" <<'PY'
+import re, sys
+path, code, name = sys.argv[1], sys.argv[2], sys.argv[3]
+text = open(path, encoding="utf-8").read()
+text, n_code = re.subn(r"versionCode\s*=\s*\d+", f"versionCode = {code}", text, count=1)
+text, n_name = re.subn(r'versionName\s*=\s*"[^"]+"', f'versionName = "{name}"', text, count=1)
+if n_code != 1 or n_name != 1:
+    raise SystemExit("Could not rewrite versionCode and versionName in app/build.gradle.kts")
+open(path, "w", encoding="utf-8").write(text)
+PY
+}
+
+installed_version_name() {
+  "$ADB" shell dumpsys package com.mentalmath.app | awk -F= '/versionName=/{print $2; exit}' | tr -d '\r'
+}
+
 dump_ui() {
   local i
   for i in $(seq 1 20); do
@@ -112,7 +158,19 @@ ui_has "MUTED" || fail "sound toggle did not persist on screen"
 ui_has "STILL" || fail "haptics toggle did not persist on screen"
 pass "created app data on v1.3.2 (sound muted, haptics still)"
 
-echo "Building rotation update 1.3.3"
+mapfile -t GRADLE_VERSION < <(read_gradle_version)
+BASE_VERSION_CODE="${GRADLE_VERSION[0]}"
+BASE_VERSION_NAME="${GRADLE_VERSION[1]}"
+[[ "$BASE_VERSION_CODE" =~ ^[0-9]+$ ]] || fail "invalid versionCode '$BASE_VERSION_CODE'"
+[[ -n "$BASE_VERSION_NAME" ]] || fail "missing versionName"
+SECOND_VERSION_CODE=$((BASE_VERSION_CODE + 1))
+SECOND_VERSION_NAME="$(derive_version_name "$BASE_VERSION_NAME" 1)"
+OLD_KEY_VERSION_CODE=$((BASE_VERSION_CODE + 2))
+OLD_KEY_VERSION_NAME="$(derive_version_name "$BASE_VERSION_NAME" 2)"
+OTHER_KEY_VERSION_CODE=$((BASE_VERSION_CODE + 3))
+OTHER_KEY_VERSION_NAME="$(derive_version_name "$BASE_VERSION_NAME" 3)"
+
+echo "Building rotation update ${BASE_VERSION_NAME} (${BASE_VERSION_CODE})"
 ./gradlew :app:assembleRelease --quiet
 UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
 [[ -f "$UNSIGNED" ]] || fail "missing $UNSIGNED"
@@ -138,27 +196,19 @@ wait_for_text "MENTAL MATH"
 dump_ui
 ui_has "MUTED" || fail "sound setting was lost after the rotation update"
 ui_has "STILL" || fail "haptics setting was lost after the rotation update"
-VERSION="$("$ADB" shell dumpsys package com.mentalmath.app | awk -F= '/versionName=/{print $2; exit}' | tr -d '\r')"
-[[ "$VERSION" == "1.3.3" ]] || fail "expected versionName 1.3.3 after update, got '$VERSION'"
+VERSION="$(installed_version_name)"
+[[ "$VERSION" == "$BASE_VERSION_NAME" ]] || fail "expected versionName $BASE_VERSION_NAME after update, got '$VERSION'"
 pass "app data survived the rotation update"
 
 echo "Building a second update with the same new key"
-# Bump versionCode, rebuild, then restore.
-python3 - <<'PY'
-from pathlib import Path
-p = Path("app/build.gradle.kts")
-text = p.read_text()
-text = text.replace("versionCode = 7", "versionCode = 8", 1)
-text = text.replace('versionName = "1.3.3"', 'versionName = "1.3.4"', 1)
-p.write_text(text)
-PY
+set_gradle_version "$SECOND_VERSION_CODE" "$SECOND_VERSION_NAME"
 ./gradlew :app:assembleRelease --quiet
 cp "$GRADLE_BAK" app/build.gradle.kts
 RELEASE_SIGNING_KEY="$SECRET" tools/sign-release.sh --mode production --in "$UNSIGNED" \
   --out "$WORKDIR/update2.apk" --pin-file "$WORKDIR/pin.sha256"
 "$ADB" install -r "$WORKDIR/update2.apk"
-VERSION="$("$ADB" shell dumpsys package com.mentalmath.app | awk -F= '/versionName=/{print $2; exit}' | tr -d '\r')"
-[[ "$VERSION" == "1.3.4" ]] || fail "second update did not install, versionName='$VERSION'"
+VERSION="$(installed_version_name)"
+[[ "$VERSION" == "$SECOND_VERSION_NAME" ]] || fail "second update did not install, versionName='$VERSION'"
 "$ADB" shell am start -W -n com.mentalmath.app/.MainActivity >/dev/null
 wait_for_text "MUTED"
 pass "second update with the same new key installed and kept app data"
@@ -167,15 +217,7 @@ echo "Attempting an old-key update"
 # Sign the current unsigned APK with only the public debug key, higher version.
 OLD_ONLY="$WORKDIR/old-key.apk"
 cp "$UNSIGNED" "$OLD_ONLY"
-# The restored tree is 1.3.3 / versionCode 7; bump the installed app check by using a rebuilt higher code.
-python3 - <<'PY'
-from pathlib import Path
-p = Path("app/build.gradle.kts")
-text = p.read_text()
-text = text.replace("versionCode = 7", "versionCode = 9", 1)
-text = text.replace('versionName = "1.3.3"', 'versionName = "1.3.9"', 1)
-p.write_text(text)
-PY
+set_gradle_version "$OLD_KEY_VERSION_CODE" "$OLD_KEY_VERSION_NAME"
 ./gradlew :app:assembleRelease --quiet
 cp "$GRADLE_BAK" app/build.gradle.kts
 APKSIGNER="$(ls -1d "${ANDROID_HOME:-$HOME/android-sdk}"/build-tools/*/apksigner | sort | tail -n1)"
@@ -188,8 +230,8 @@ if "$ADB" install -r "$WORKDIR/old-aligned.apk" >"$WORKDIR/old-install.log" 2>&1
 fi
 grep -qiE "INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match|INSTALL_PARSE_FAILED" "$WORKDIR/old-install.log" \
   || { cat "$WORKDIR/old-install.log" >&2; fail "old-key install failed for an unexpected reason"; }
-VERSION="$("$ADB" shell dumpsys package com.mentalmath.app | awk -F= '/versionName=/{print $2; exit}' | tr -d '\r')"
-[[ "$VERSION" == "1.3.4" ]] || fail "old-key install attempt changed the installed version to '$VERSION'"
+VERSION="$(installed_version_name)"
+[[ "$VERSION" == "$SECOND_VERSION_NAME" ]] || fail "old-key install attempt changed the installed version to '$VERSION'"
 pass "old-key APK was rejected"
 
 echo "Attempting rotation from the old key to a different key"
@@ -197,14 +239,7 @@ OTHER="$WORKDIR/other.p12"
 keytool -genkeypair -keystore "$OTHER" -storetype PKCS12 -alias release \
   -keyalg RSA -keysize 2048 -validity 2 -storepass other-pass -keypass other-pass \
   -dname "CN=Other Key" >/dev/null
-python3 - <<'PY'
-from pathlib import Path
-p = Path("app/build.gradle.kts")
-text = p.read_text()
-text = text.replace("versionCode = 7", "versionCode = 10", 1)
-text = text.replace('versionName = "1.3.3"', 'versionName = "1.3.10"', 1)
-p.write_text(text)
-PY
+set_gradle_version "$OTHER_KEY_VERSION_CODE" "$OTHER_KEY_VERSION_NAME"
 ./gradlew :app:assembleRelease --quiet
 cp "$GRADLE_BAK" app/build.gradle.kts
 "$APKSIGNER" rotate --out "$WORKDIR/other.lineage" \
@@ -219,8 +254,8 @@ cp "$GRADLE_BAK" app/build.gradle.kts
 if "$ADB" install -r "$WORKDIR/other-aligned.apk" >"$WORKDIR/other-install.log" 2>&1; then
   fail "APK rotated from the old key to a different key installed"
 fi
-VERSION="$("$ADB" shell dumpsys package com.mentalmath.app | awk -F= '/versionName=/{print $2; exit}' | tr -d '\r')"
-[[ "$VERSION" == "1.3.4" ]] || fail "foreign rotation changed the installed version to '$VERSION'"
+VERSION="$(installed_version_name)"
+[[ "$VERSION" == "$SECOND_VERSION_NAME" ]] || fail "foreign rotation changed the installed version to '$VERSION'"
 pass "APK rotated from the old key to a different key was rejected"
 
 echo "All emulator signing upgrade checks passed."

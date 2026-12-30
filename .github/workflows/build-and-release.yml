@@ -78,8 +78,33 @@ jobs:
             dist/mental-math-v${{ env.VERSION_NAME }}.apk
             dist/mental-math-latest.apk
 
-  signing-upgrade:
+  signing-paths:
     if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      signing: ${{ steps.filter.outputs.signing }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect signing-related changes
+        id: filter
+        run: |
+          BASE="${{ github.event.pull_request.base.sha }}"
+          git fetch --no-tags origin "$BASE"
+          CHANGED="$(git diff --name-only "$BASE"...HEAD)"
+          echo "$CHANGED"
+          if echo "$CHANGED" | grep -Eq '^(tools/(sign-release|test-signing|emulator-signing-upgrade-test|create-release-keystore)\.sh|\.github/workflows/build-and-release\.yml|signing/|app/debug\.keystore)'; then
+            echo "signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signing=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  signing-upgrade:
+    needs: signing-paths
+    if: ${{ always() && !cancelled() && (github.event_name == 'workflow_dispatch' || needs.signing-paths.outputs.signing == 'true') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
